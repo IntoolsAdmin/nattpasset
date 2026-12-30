@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nattpasset</title>
+<meta name="claude:search" content="Nattpasset: skräckspel i VR för Meta Quest 2 som körs i webbläsaren (WebXR), även spelbart på skärm med mus och tangentbord. Du är nattvakt på ett övergivet sanatorium 1974, letar säkringar med ficklampa, åker hiss ner i källaren och startar reservverket. Elsa rör sig bara när du inte tittar, vakten Holm är blind men hör dig. Två slut. Survival horror i förstaperson, mörkt och ljudbaserat.">
+<style>
+@font-face{font-family:"Special Elite";src:url(fonts/special-elite-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Reenie Beanie";src:url(fonts/reenie-beanie-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:500;src:url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--ink:#e9e2cc;--dim:#a9a48f;--paint:#5f7a68;--red:#c2402c;--night:#070908}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--night);color:var(--ink);font:500 19px/1.45 "Barlow Condensed","Arial Narrow",sans-serif;overflow:hidden}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#menu{position:fixed;inset:0;overflow-y:auto;background:linear-gradient(90deg,rgba(5,8,7,.93) 0,rgba(5,8,7,.74) 34%,rgba(5,8,7,0) 66%)}
+#menu .in{min-height:100%;max-width:680px;padding:clamp(14px,2.2vh,56px) clamp(18px,4vw,64px);display:flex;flex-direction:column;justify-content:center;gap:14px}
+h1{font:400 clamp(44px,7vw,70px)/1 "Special Elite","Courier New",monospace;margin:0;letter-spacing:-.02em}
+p{margin:0;max-width:52ch;text-wrap:pretty}
+.lead{font-size:21px}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+button{font:700 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--ink);background:rgba(20,28,24,.85);border:2px solid var(--paint);border-radius:4px;min-height:56px;padding:0 24px;cursor:pointer}
+button:hover{background:#26342c}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+button.go:hover{background:#d8503a}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid #ffdc96;outline-offset:3px}
+#set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+#set button{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:500;font-size:18px;min-height:44px;padding:0 14px;border-width:1px;text-align:left}
+#set b{color:#ffdc96;font-weight:700}
+#note{color:var(--dim)}
+#note strong{color:var(--ink)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:1px 16px;margin:0;font-size:17px}
+dt{color:#ffdc96}dd{margin:0}
+@media(min-width:761px){dl{grid-template-columns:auto 1fr auto 1fr}}
+.warn{color:var(--dim);font-size:16px}
+#load{height:6px;background:#1a231e;max-width:360px}#load i{display:block;height:100%;width:2%;background:var(--red);transition:width .2s}
+#x{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,240,210,.6);pointer-events:none}
+#touch{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px}
+#st{position:fixed;left:18px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;font-size:18px;color:#d8d0b8;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.85}
+#touch button{padding:0 18px}
+#touch [aria-pressed=true]{background:#ffdc96;border-color:#ffdc96;color:#1a1408}
+#tp{position:fixed;right:14px;top:calc(12px + env(safe-area-inset-top));min-height:44px;font-size:18px}
+@media(pointer:coarse){#st{bottom:auto;top:calc(22px + env(safe-area-inset-top));max-width:calc(100% - 120px);flex-wrap:wrap;gap:4px 14px}}
+#sbat{width:46px;height:18px;border:2px solid #b8b49c;border-radius:3px;padding:2px;position:relative}
+#sbat::after{content:"";position:absolute;right:-6px;top:4px;width:3px;height:6px;background:#b8b49c}
+#st i{display:block;height:100%;background:#9fc4a8}
+#st.low #sbat i{background:var(--red)}
+#sn{display:flex;align-items:center;gap:8px}#sn span{width:86px;height:8px;background:rgba(255,255,255,.14)}#sn i{background:#ffdc96}
+button.tx{min-height:44px;padding:0 6px;border:0;background:none;color:#ffdc96;font-size:19px;text-decoration:underline;text-underline-offset:3px}
+button.tx:hover{background:none;color:#fff}
+#pause{position:fixed;inset:0;display:grid;place-items:center;background:rgba(3,5,4,.78)}
+#pause div{display:grid;gap:12px;width:min(300px,86vw)}
+h2{font:400 44px/1 "Special Elite","Courier New",monospace;margin:0 0 8px}
+[hidden]{display:none!important}
+@media(max-width:760px){#menu{background:linear-gradient(180deg,rgba(5,8,7,.62),rgba(5,8,7,.93) 40%)}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="x" hidden></div>
+<div id="st" hidden><span id="sbat" aria-label="Batteri"><i id="sb"></i></span><span id="sn" hidden>Ljud <span><i id="snl"></i></span></span><span id="sf"></span></div>
+<div id="touch" hidden><button id="tp">Paus</button><button id="tc" aria-pressed="false">Smyg</button><button id="tl">Lampa</button><button id="tg">Ta</button></div>
+<main id="menu"><div class="in">
+  <h1>Nattpasset</h1>
+  <p class="lead">Strömmen gick klockan 02.13. Få igång huset och ta dig ut. Elsa rör sig bara när du inte ser henne. Holm ser ingenting, men han hör dig.</p>
+  <div id="load"><i></i></div>
+  <div class="row" id="play" hidden><button class="go" id="vr">Starta i VR</button><button id="flat">Spela på skärmen</button><button id="quit" hidden>Avsluta</button></div>
+  <p id="sv" hidden><span id="svt"></span> <button id="svb" class="tx" type="button"></button></p>
+  <p id="note"></p>
+  <div id="set"></div>
+  <dl id="keys"></dl>
+  <p id="rec" class="warn" hidden></p>
+  <p class="warn">Innehåller plötsliga skrämseleffekter, höga ljud och blinkande ljus. ”Dämpat” ger mjukare växlingar, men spela inte om du har ljuskänslig epilepsi. Bäst med hörlurar.</p>
+</div></main>
+<div id="pause" role="dialog" aria-labelledby="ph" hidden><div><h2 id="ph">Pausat</h2><p id="goal"></p><button class="go" id="res">Fortsätt</button><button id="home">Till startsidan</button><button id="quit2" hidden>Avsluta</button></div></div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
