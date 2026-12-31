@@ -1,10 +1,36 @@
-// Allt ljud syntetiseras med Web Audio. Ljud i rummet går genom HRTF, så du hör varifrån det kommer.
-let ctx, master, dry, wet, toBig, toSmall, noiseBuf, brownBuf, engineBuf, drumBuf, gen = null, mic = null;
-const VOW = { a: [740, 1120, 2500], å: [400, 720, 2400], o: [350, 640, 2300], u: [320, 1600, 2250], e: [430, 2050, 2600], i: [300, 2250, 3000], y: [290, 2050, 2500], ä: [620, 1720, 2500], ö: [420, 1520, 2350] };
-const rnd = (a, b) => a + Math.random() * (b - a);
+// Allt ljud i spelet. Riktiga inspelningar och datorgjort tal, i mappen ljud/ (källor i ljud/KALLOR.txt).
+// Ljud i rummet går genom HRTF, så du hör varifrån det kommer.
+import { FILER, BANK, SLINGA } from './ljudlista.js';
+let ctx, master, dry, wet, toBig, toSmall, gen = null, mic = null, zone = 'up', rain = 0.5;
+const buf = {}, sist = {}, ear = { x: 0, z: 0 }, rnd = (a, b) => a + Math.random() * (b - a);
+// Styrkan för varje ljud. Alla klipp är lika starka från början, så här bestäms balansen mellan dem.
+const V = { andas: 0.779, andas_lur: 0.356, aska_fjarran: 0.661, aska_nara: 1, barfota: 0.51, chock: 1.5, diesel: 0.401, diesel_start: 0.86, droppe: 0.547, elfel: 0.375, fack: 0.555, faglar: 0.88, flaska: 0.398, gnissel: 0.525, grat: 0.981, grind: 0.6, hiss_start: 0.646, hiss_stopp: 0.646, hissmotor: 0.646, hjarta: 0.564, jakt: 0.869, kallare: 0.544, kapp: 0.933, knack: 1.08, knapp: 0.361, knarr: 0.779, knarr_kort: 0.627, kross: 1.64, las: 0.535, lur_ner: 0.441, lur_upp: 0.373, lurbrus: 0.103, mullra: 0.757, nycklar: 0.375, nynna: 0.825, olja: 0.493, papper: 0.401, plask: 0.58, r_b1: 0.751, r_b2: 0.751, r_b3: 0.751, r_e1: 0.84, r_g1: 0.588, r_g2: 0.588, r_g3: 0.588, r_g4: 0.588, r_g5: 0.588, r_g6: 0.588, r_g7: 0.676, r_g8: 0.588, r_h1: 0.846, r_h2: 0.846, r_h3: 0.846, r_h4: 0.846, r_h5: 0.846, r_h6: 0.846, r_h7: 0.846, r_v1: 0.646, r_v2: 0.646, r_v3: 0.646, r_v4: 0.646, r_v5: 0.646, r_v6: 0.646, r_v7: 0.646, r_v8: 0.646, regn: 0.608, ringsignal: 0.856, ror: 0.798, sakring: 0.609, skrap: 0.835, skrik: 1.95, small: 1.2, sniff: 0.789, spak: 0.833, spanning: 0.759, speldosa: 0.898, steg_kakel: 0.347, steg_lino: 0.326, steg_metall: 0.37, steg_tra: 0.303, steg_vatten: 0.427, stovel: 0.72, strom: 0.729, strupe: 0.822, ta: 0.302, tyg: 0.281, vaggvisa: 0.817, vev: 0.676, vind: 0.608, vindpust: 0.629, vral: 1.39 };
+const GOLV = { wood: 'steg_tra', tile: 'steg_kakel', metal: 'steg_metall', wet: 'steg_vatten' };
+const REPLIK = {
+  'Vaktrummet? Strömmen är bruten i hela huset.': 'r_b1', 'Elsa är inte i sin säng.': 'r_b2', 'Titta inte bort från henne. Vad du än gör, titta inte b': 'r_b3',
+  'Vakt? Jag ser att hissen går.': 'r_h1', 'Holm är kvar där nere. Det var han som blinkade.': 'r_h2', 'Han ser ingenting längre. Men han hör allt.': 'r_h3', 'Rör dig långsamt. Stå still när han lyssnar.': 'r_h4',
+  'Ljuset är tillbaka. Då vet hon var du är.': 'r_h5', 'Hon letar inte efter dig. Hon letar efter flickan.': 'r_h6', 'Har du hennes namnband? Lägg det i Majs säng.': 'r_h7', 'sov nu': 'r_e1',
+};
+const VISK = ['r_v2', 'r_v3', 'r_v4', 'r_v5', 'r_v6', 'r_v7', 'r_v8'], MUMMEL = ['r_g1', 'r_g2', 'r_g3', 'r_g4', 'r_g5', 'r_g6'];
+const nytt = (k, n) => { let i = Math.random() * n | 0; if (n > 1 && i === sist[k]) i = (i + 1 + (Math.random() * (n - 1) | 0)) % n; return (sist[k] = i); }; // aldrig samma två gånger i rad
 
 export const audio = {
-  ready: false,
+  ready: false, loops: {},
+  // Hämtar ljudfilerna. De första räcker till inledningen, resten kommer medan du läser startsidan.
+  async load(steg = () => {}) {
+    const dec = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 48000), klar = new Set();
+    const en = async k => {
+      for (let n = 0; n < 4; n++) try {
+        const r = await fetch(new URL(`../ljud/ljud${k}.mp3`, import.meta.url)); if (!r.ok) throw r.status;
+        const a = await r.arrayBuffer(), d = await new Promise((ja, nej) => dec.decodeAudioData(a, ja, nej)?.catch?.(nej)), x = d.getChannelData(0), R = d.sampleRate;
+        let m = 0, i = 0; for (let j = 0; j < R * 0.24; j++) if (Math.abs(x[j]) > m) { m = Math.abs(x[j]); i = j; } // en knäpp först i filen visar exakt var den börjar
+        for (const [namn, lista] of Object.entries(BANK)) lista.forEach(([f, t, l], v) => { if (f !== k) return; const b = new AudioBuffer({ length: Math.round(l * R), numberOfChannels: 1, sampleRate: R }), a0 = Math.round(i + (t - 0.1) * R); b.copyToChannel(x.subarray(a0, a0 + b.length), 0); (buf[namn] ??= [])[v] = b; });
+        klar.add(k); steg(klar.size / FILER); this._loops(); return;
+      } catch { await new Promise(q => setTimeout(q, 400 * 3 ** n)); }
+    };
+    const forst = Promise.all([en(0), en(1)]); this.allt = forst.then(async () => { for (let k = 2; k < FILER; k += 2) await Promise.all([en(k), k + 1 < FILER && en(k + 1)]); return klar.size === FILER; });
+    return forst;
+  },
   init() {
     if (ctx) { ctx.resume(); return; }
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -12,27 +38,35 @@ export const audio = {
     // Hård begränsare sist: skrämmande ska det vara, men aldrig skadligt högt
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 14; comp.attack.value = 0.002; comp.release.value = 0.18;
     const out = ctx.createGain(); out.gain.value = 0.72; master.connect(comp).connect(out).connect(ctx.destination);
-    this.bed = ctx.createGain(); this.bed.connect(master);
-    dry = ctx.createGain(); dry.connect(master);
-    // Två rumsklanger: stort och ekande, eller litet och dött. Rummet du står i avgör blandningen.
-    const sr = ctx.sampleRate, room = (len, pow, hi, lo, g) => { const c = ctx.createConvolver(), ir = ctx.createBuffer(2, sr * len | 0, sr), w = ctx.createGain(); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length; lp += (Math.random() * 2 - 1 - lp) * (hi + (lo - hi) * t); d[i] = lp * Math.pow(1 - t, pow); } } c.buffer = ir; w.gain.value = g; c.connect(w).connect(master); const inn = ctx.createGain(); inn.connect(c); return inn; };
-    wet = ctx.createGain(); toBig = room(2.6, 3, 0.5, 0.07, 0.6); toSmall = room(0.55, 2.4, 0.4, 0.12, 0.5); toBig.gain.value = 0.7; toSmall.gain.value = 0.4; wet.connect(toBig); wet.connect(toSmall);
-    noiseBuf = ctx.createBuffer(1, sr * 3, sr); const n = noiseBuf.getChannelData(0);
-    for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
-    brownBuf = ctx.createBuffer(1, sr * 6, sr); const b = brownBuf.getChannelData(0); let l = 0;
-    for (let i = 0; i < b.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = l * 3.5; }
-    // Dieselmotor och trummor som korta slingor
-    const loop = (len, fn) => { const q = ctx.createBuffer(1, sr * len | 0, sr), d = q.getChannelData(0); fn(d); return q; };
-    engineBuf = loop(1, d => { const amp = [1, 0.72, 0.9, 0.66, 0.96, 0.7, 0.86, 0.62]; let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, k = t * 8 | 0, u = t * 8 - k, q = u / 8; lp += (Math.random() * 2 - 1 - lp) * 0.09; d[i] = amp[k] * (Math.sin(q * 2 * Math.PI * 58) * Math.exp(-q * 26) * 0.8 + lp * Math.exp(-q * 34) * 2.2) + lp * 0.16 + Math.sin(t * 2 * Math.PI * 100) * 0.05; } });
-    drumBuf = loop(1.76, d => { let lp = 0; const hits = [[0, 1], [0.22, 0.45], [0.44, 0.8], [0.88, 1], [1.1, 0.45], [1.32, 0.7], [1.54, 0.6]]; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += (Math.random() * 2 - 1 - lp) * 0.12; let v = 0; for (const [h, a] of hits) if (t >= h) { const q = t - h; v += a * (Math.sin(2 * Math.PI * (44 * q + 3.2 * (1 - Math.exp(-q * 22)))) * Math.exp(-q * 9) + lp * 1.6 * Math.exp(-q * 50)); } d[i] = v * 0.7; } });
-    this.ready = true;
-    this._ambience();
+    this.bed = ctx.createGain(); this.bed.connect(master); dry = ctx.createGain(); dry.connect(master);
+    // Två rumsklanger: stort stenrum och litet dämpat. Rummet du står i avgör blandningen.
+    // Basen klingar längst och diskanten dör först, med tidiga studsar från väggarna, som i ett riktigt hus.
+    const R = ctx.sampleRate, rum = (T, forst, g) => {
+      const c = ctx.createConvolver(), n = T * 1.05 * R | 0, ir = ctx.createBuffer(2, n, R), a = 1 - Math.exp(-2 * Math.PI * 320 / R), b = 1 - Math.exp(-2 * Math.PI * 2300 / R), h = 1 - Math.exp(-2 * Math.PI * 7000 / R), w = ctx.createGain(), inn = ctx.createGain();
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch); let l = 0, m = 0, u = 0;
+        for (let i = forst * R | 0; i < n; i++) { const t = i / R, x = Math.random() * 2 - 1, k = Math.min(1, (t - forst) * 40); l += (x - l) * a; m += (x - m) * b; u += (x - u) * h; d[i] = k * (l * 2.4 * Math.exp(-6 * t / T) + (m - l) * Math.exp(-6.9 * t / (T * 0.85)) + (u - m) * 0.55 * Math.exp(-6.9 * t / (T * 0.42))); }
+        for (let i = 0; i < 9; i++) d[(forst + rnd(0.2, 1) ** 2 * 0.075 * Math.min(1, T)) * R | 0] += (Math.random() < 0.5 ? -1 : 1) * rnd(0.25, 0.6);
+      }
+      c.buffer = ir; w.gain.value = g; inn.connect(c); c.connect(w).connect(master); return inn;
+    };
+    wet = ctx.createGain(); toBig = rum(2.5, 0.014, 0.6); toSmall = rum(0.5, 0.004, 0.5); toBig.gain.value = 0.7; toSmall.gain.value = 0.4; wet.connect(toBig); wet.connect(toSmall);
+    // Bakgrunden: mullret i huset, spänningen när hon är nära, regn, vind, källarluft och jaktpuls
+    for (const n of ['mullra', 'spanning', 'regn', 'vind', 'kallare', 'jakt']) { const g = ctx.createGain(); g.gain.value = 0; this.loops[n] = { g }; g.connect(this.bed); }
+    this.rainF = ctx.createBiquadFilter(); this.rainF.type = 'lowpass'; this.rainF.frequency.value = 2600; this.loops.regn.g.disconnect(); this.loops.regn.g.connect(this.rainF).connect(this.bed);
+    this.ready = true; this._loops(); this.tension(0); this.setZone(zone);
   },
+  // Startar bakgrundsslingorna när deras filer har kommit. Två förskjutna kopior, en i varje öra, ger bredd.
+  _loops() {
+    if (ctx) for (const [n, L] of Object.entries(this.loops)) if (!L.on && buf[n]?.[0]) { L.on = true; const [a, b] = SLINGA[n];
+      for (const [pan, k] of n === 'jakt' ? [[0, 0]] : [[-0.8, 0], [0.8, 0.46]]) { const s = ctx.createBufferSource(), p = ctx.createStereoPanner?.(); s.buffer = buf[n][0]; s.loop = true; s.loopStart = a; s.loopEnd = b; if (p) { p.pan.value = pan; s.connect(p).connect(L.g); } else s.connect(L.g); s.start(0, a + (b - a) * k); } }
+  },
+  _bed(n, v, k = 0.6) { this.loops[n]?.g.gain.setTargetAtTime(v * (V[n] ?? 1), ctx.currentTime, k); },
   suspend() { ctx?.suspend(); },
   resume() { ctx?.resume(); },
 
   listener(p, f, u) {
-    if (!ctx) return;
+    ear.x = p.x; ear.z = p.z; if (!ctx) return;
     const L = ctx.listener;
     if (L.positionX) {
       L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z;
@@ -41,211 +75,113 @@ export const audio = {
     } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
   },
 
-  // utgång: rumslig om pos finns, annars direkt i huvudet
+  // Utgång: rumslig om pos finns, annars direkt i huvudet. Långt bort blir ljudet dovare och får mer eko.
   out(pos, rev = 0.5, ref = 1.2, boost = 1) {
-    const g = ctx.createGain(), s = ctx.createGain(); s.gain.value = rev; g.gain.value = boost;
-    if (pos) {
-      const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1.1;
-      p.positionX ? (p.positionX.value = pos.x, p.positionY.value = pos.y, p.positionZ.value = pos.z) : p.setPosition(pos.x, pos.y, pos.z);
-      g.gain.value = 2.6 * boost; g.connect(p); p.connect(dry); p.connect(s); g.panner = p;
-    } else { g.connect(dry); g.connect(s); }
-    s.connect(wet);
-    if (pos && this.blocked?.(pos)) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 750; f.Q.value = 0.3; g.disconnect(); g.connect(f).connect(g.panner); g.gain.value *= 0.85; } // bakom vägg
-    return g;
+    const g = ctx.createGain(), s = ctx.createGain(); g.gain.value = boost; s.gain.value = rev; s.connect(wet);
+    if (!pos) { g.connect(dry); g.connect(s); return g; }
+    const p = ctx.createPanner(), d = Math.hypot(pos.x - ear.x, pos.z - ear.z), vagg = this.blocked?.(pos); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1.1;
+    p.positionX ? (p.positionX.value = pos.x, p.positionY.value = pos.y, p.positionZ.value = pos.z) : p.setPosition(pos.x, pos.y, pos.z);
+    g.gain.value = 2.6 * boost * (vagg ? 0.85 : 1); s.gain.value = rev * (ref / (ref + 1.1 * Math.max(0, d - ref))) ** 0.6; let fr = g;
+    if (vagg || d > 3) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.3; f.frequency.value = vagg ? 720 : Math.max(2400, 18000 * Math.exp(-d / 13)); g.connect(f); fr = f; }
+    fr.connect(p); fr.connect(s); p.connect(dry); g.panner = p; return g;
   },
   move(g, pos) { const p = g?.panner; if (p?.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p?.setPosition(pos.x, pos.y, pos.z); },
 
-  noise(o, { t = 0, dur = 0.2, type = 'lowpass', f = 800, f2 = f, q = 1, vol = 0.5, a = 0.005, buf = noiseBuf }) {
-    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), T = ctx.currentTime + t;
-    s.buffer = buf; s.loop = true; fl.type = type; fl.Q.value = q;
-    fl.frequency.setValueAtTime(f, T); fl.frequency.exponentialRampToValueAtTime(Math.max(20, f2), T + dur);
-    g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(vol, T + a); g.gain.exponentialRampToValueAtTime(0.0001, T + dur);
-    s.connect(fl).connect(g).connect(o); s.start(T, Math.random() * 2); s.stop(T + dur + 0.05);
-  },
-  tone(o, { t = 0, dur = 0.3, type = 'sine', f = 220, f2 = f, vol = 0.3, a = 0.004 }) {
-    const s = ctx.createOscillator(), g = ctx.createGain(), T = ctx.currentTime + t;
-    s.type = type; s.frequency.setValueAtTime(f, T); s.frequency.exponentialRampToValueAtTime(Math.max(10, f2), T + dur);
-    g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(vol, T + a); g.gain.exponentialRampToValueAtTime(0.0001, T + dur);
-    s.connect(g).connect(o); s.start(T); s.stop(T + dur + 0.05);
+  // Spelar en variant av ett ljud. vary = hur mycket tonhöjden får skilja mellan gångerna.
+  play(o, namn, { t = 0, vol = 1, rate = 1, vary = 0.05, i, dur, in: a = 0, ut = 0.12, loop } = {}) {
+    const B = buf[namn]?.filter(Boolean); if (!ctx || !B?.length) return null;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), T = ctx.currentTime + t, b = B[i ?? nytt(namn, B.length)] ?? B[0], v = Math.max(0.0001, vol * (V[namn] ?? 1)), r = rate * (1 + rnd(-vary, vary));
+    s.buffer = b; s.playbackRate.value = r; if (a) { g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(v, T + a); } else g.gain.setValueAtTime(v, T);
+    if (loop) { s.loop = true; [s.loopStart, s.loopEnd] = SLINGA[namn]; } s.connect(g).connect(o); s.start(T, loop ? s.loopStart : 0);
+    if (dur && dur < b.duration / r) { g.gain.setValueAtTime(v, T + dur - ut); g.gain.linearRampToValueAtTime(0, T + dur); s.stop(T + dur + 0.02); }
+    return { s, g, v, stop(k = 0.15) { const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, k); try { s.stop(n + k * 6); } catch { /* redan slut */ } } };
   },
 
-  _ambience() {
-    const s = ctx.createBufferSource(); s.buffer = brownBuf; s.loop = true;
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220;
-    const g = ctx.createGain(); g.gain.value = 0.085; s.connect(f).connect(g).connect(this.bed); s.start();
-    this.drone = ctx.createGain(); this.drone.gain.value = 0.035; const df = ctx.createBiquadFilter(); df.type = 'lowpass'; df.frequency.value = 240;
-    for (const [hz, d] of [[41.2, 0], [43.7, 5], [61.9, -7], [87.3, 3]]) {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = d; o.connect(df); o.start();
-    }
-    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 90; lfo.connect(lg).connect(df.frequency); lfo.start();
-    df.connect(this.drone).connect(this.bed);
-    // regn mot tak och rutor
-    const r = ctx.createBufferSource(), rl = ctx.createBiquadFilter(), rh = ctx.createBiquadFilter(); r.buffer = noiseBuf; r.loop = true; rh.type = 'highpass'; rh.frequency.value = 500; rl.type = 'lowpass'; rl.frequency.value = 2600; this.rainF = rl; this.rainG = ctx.createGain(); this.rainG.gain.value = 0.012; r.connect(rh).connect(rl).connect(this.rainG).connect(this.bed); r.start();
-    // jaktpuls
-    const dr = ctx.createBufferSource(); dr.buffer = drumBuf; dr.loop = true; this.drum = ctx.createGain(); this.drum.gain.value = 0; dr.connect(this.drum).connect(this.bed); dr.start();
-  },
-  tension(v) { this.drone?.gain.setTargetAtTime(0.035 + v * 0.1, ctx.currentTime, 0.8); },
+  // ---------- Bakgrund
+  tension(v) { if (!ctx) return; this._bed('mullra', 0.4 + v * 0.6, 0.8); this._bed('spanning', v < 0.2 ? 0 : v * v, 0.9); },
+  chase(v) { if (ctx) this._bed('jakt', v, v ? 0.35 : 1.2); },
+  setRoom(big, r) { rain = r; if (!ctx) return; const T = ctx.currentTime; toBig.gain.setTargetAtTime(big, T, 0.3); toSmall.gain.setTargetAtTime(1 - big * 0.8, T, 0.3); this.rainF.frequency.setTargetAtTime(500 + 5200 * r, T, 0.5); this._vader(); },
+  setZone(z) { zone = z; if (ctx) { this._bed('kallare', z === 'down' ? 1 : 0, 1.2); this._vader(); } },
+  _vader() { this._bed('regn', rain, 0.5); this._bed('vind', zone === 'down' ? 0.12 : 0.35 + rain * 0.65, 0.9); },
 
-  chase(v) { this.drum?.gain.setTargetAtTime(v * 0.34, ctx.currentTime, v ? 0.35 : 1.2); },
-  // Vilket rum du är i: ekar det, hörs regnet?
-  setRoom(big, rain) { if (!ctx) return; const T = ctx.currentTime; toBig.gain.setTargetAtTime(big, T, 0.3); toSmall.gain.setTargetAtTime(1 - big * 0.8, T, 0.3); this.rainG.gain.setTargetAtTime(0.034 * rain, T, 0.5); this.rainF.frequency.setTargetAtTime(500 + 3400 * rain, T, 0.5); },
-  setZone() {},
-  step(run, surface, k = 1) {
-    if (!ctx) return; const o = this.out(null, 0.35);
-    const v = (run ? 0.42 : 0.24) * k;
-    this.tone(o, { f: surface === 'wood' ? 105 : 78, f2: 46, dur: 0.12, vol: v });
-    this.noise(o, { f: surface === 'tile' ? 2600 : 1100, f2: 300, dur: 0.09, vol: v * 0.7 });
-    if (surface === 'metal') this.tone(o, { f: 310, f2: 290, dur: 0.25, vol: v * 0.3 }); if (surface === 'wet') { this.noise(o, { t: 0.02, type: 'bandpass', f: 1700, f2: 700, q: 1.6, dur: 0.13, vol: v * 0.8 }); if (Math.random() < 0.4) this.tone(o, { t: 0.1, f: rnd(700, 1100), f2: 1700, dur: 0.05, vol: v * 0.25 }); }
-    if (surface === 'wood' && k > 0.7 && Math.random() < 0.14) this.creak(null, 0.25);
+  // ---------- Steg
+  step(run, golv, k = 1) {
+    if (!ctx) return; this.play(this.out(null, 0.35), GOLV[golv] ?? 'steg_lino', { vol: (run ? 1.6 : 1) * k, rate: run ? 1.05 : 1, vary: 0.07 });
+    if (golv === 'wood' && k > 0.7 && Math.random() < 0.14) this.play(this.out(null, 0.4), 'knarr_kort', { t: 0.06, vol: 0.4, vary: 0.12 });
   },
-  // Nakna fötter: hennes steg, det du ska vara rädd för
-  bare(pos, fast) {
-    if (!ctx) return; const o = this.out(pos, 0.7, 1.6);
-    this.noise(o, { f: 1900, f2: 420, dur: 0.07, vol: fast ? 1 : 0.7 }); this.tone(o, { f: 92, f2: 55, dur: 0.09, vol: 0.55 });
-  },
-  creak(pos, vol = 0.6, dur = rnd(0.5, 1.1)) {
-    if (!ctx) return; const o = this.out(pos, 0.7, 1.5, pos ? 2.6 : 1), T = ctx.currentTime;
-    const s = ctx.createOscillator(), b = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.type = 'sawtooth'; b.type = 'bandpass'; b.Q.value = 9; b.frequency.value = rnd(700, 1100);
-    s.frequency.setValueAtTime(rnd(50, 75), T);
-    for (let t = 0; t < dur; t += 0.05) { s.frequency.linearRampToValueAtTime(rnd(45, 130), T + t); b.frequency.linearRampToValueAtTime(rnd(600, 1500), T + t); }
-    g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(vol, T + 0.08); g.gain.setValueAtTime(vol * 0.8, T + dur * 0.7); g.gain.linearRampToValueAtTime(0.0001, T + dur);
-    s.connect(b).connect(g).connect(o); s.start(); s.stop(T + dur + 0.05);
-  },
-  slam(pos) {
-    if (!ctx) return; const o = this.out(pos, 1.2, 3);
-    this.tone(o, { f: 95, f2: 32, dur: 0.6, vol: 0.7 }); this.noise(o, { f: 2400, f2: 120, dur: 0.35, vol: 0.7 }); this.noise(o, { t: 0.07, f: 900, f2: 200, dur: 0.2, vol: 0.5 });
-  },
-  clunk(pos, big) {
-    if (!ctx) return; const o = this.out(pos, 0.8, 2);
-    this.tone(o, { type: 'square', f: big ? 70 : 240, f2: big ? 38 : 120, dur: big ? 0.5 : 0.08, vol: big ? 0.45 : 0.16 });
-    this.noise(o, { type: 'bandpass', f: 2300, q: 3, dur: 0.07, vol: 0.7 });
-  },
-  pick() { if (!ctx) return; const o = this.out(null, 0.2); this.noise(o, { type: 'bandpass', f: 1800, q: 2, dur: 0.06, vol: 0.4 }); this.tone(o, { t: 0.03, f: 880, dur: 0.12, vol: 0.07 }); },
-  click() { if (!ctx) return; const o = this.out(null, 0.15); this.noise(o, { type: 'bandpass', f: 3200, q: 4, dur: 0.03, vol: 0.6 }); },
-  paper() { if (!ctx) return; const o = this.out(null, 0.1); for (let i = 0; i < 4; i++) this.noise(o, { t: i * 0.05, type: 'highpass', f: rnd(2500, 5000), dur: 0.07, vol: 0.16 }); },
-  splash(pos) { if (!ctx) return; const o = this.out(pos, 0.6, 1.2, 2.2); for (let i = 0; i < 5; i++) this.noise(o, { t: i * 0.06, type: 'bandpass', f: rnd(500, 1500), f2: rnd(200, 500), q: 3, dur: 0.25, vol: 0.7 }); },
-  drip(pos) { if (!ctx) return; const o = this.out(pos, 1.1, 1.5, 1.6); this.tone(o, { f: rnd(900, 1300), f2: 2100, dur: 0.05, vol: 0.32 }); this.tone(o, { t: 0.055, f: 700, f2: 1500, dur: 0.06, vol: 0.18 }); },
-  bang(pos) { if (!ctx) return; const o = this.out(pos, 1.4, 2.5); for (const f of [143, 217, 391, 618]) this.tone(o, { f, f2: f * 0.96, dur: rnd(0.8, 1.8), vol: 0.12 }); this.noise(o, { f: 1500, f2: 100, dur: 0.2, vol: 0.6 }); },
+  bare(pos, fort) { if (ctx) this.play(this.out(pos, 0.7, 1.6), 'barfota', { vol: fort ? 1.4 : 1, rate: fort ? 1.05 : 0.97, vary: 0.06 }); }, // hennes steg, det du ska vara rädd för
+  boot(pos, run) { if (ctx) this.play(this.out(pos, 0.8, 1.7), 'stovel', { vol: run ? 1.45 : 1, rate: run ? 1.04 : 0.97, vary: 0.06 }); },
+  tap(pos) { if (ctx) this.play(this.out(pos, 0.9, 1.6), 'kapp', { vary: 0.03 }); },
+  keys(pos) { if (ctx) this.play(this.out(pos, 0.6, 1.3), 'nycklar', { vary: 0.04 }); },
 
-  heart(v) { if (!ctx) return; const o = this.out(null, 0); this.tone(o, { f: 62, f2: 36, dur: 0.16, vol: 0.9 * v }); this.tone(o, { t: 0.2, f: 54, f2: 32, dur: 0.18, vol: 0.65 * v }); },
-  // Torrt klickande från strupen
-  rattle(pos, vol = 0.8) {
-    if (!ctx) return; const o = this.out(pos, 0.5, 1.3, 5); let t = 0; const n = 10 + (Math.random() * 14 | 0);
-    for (let i = 0; i < n; i++) { this.noise(o, { t, type: 'bandpass', f: rnd(500, 1300), q: 7, dur: 0.035, vol: vol * rnd(0.7, 1.8), a: 0.001 }); t += rnd(0.028, 0.085) * (1 + i / n); }
-  },
-  breath(pos, vol = 0.5) {
-    if (!ctx) return; const o = this.out(pos, 0.3, 0.9, 2.8);
-    this.noise(o, { type: 'bandpass', f: 700, f2: 1300, q: 2.2, dur: 0.9, a: 0.45, vol }); this.noise(o, { t: 1, type: 'bandpass', f: 1000, f2: 380, q: 2.4, dur: 1.3, a: 0.2, vol: vol * 1.2 });
-  },
-  whisper(pos, vol = 0.45) {
-    if (!ctx) return; const o = this.out(pos, 0.6, 1, 3); let t = 0;
-    for (let i = 0; i < 7; i++) {
-      const d = rnd(0.1, 0.24); this.noise(o, { t, type: 'bandpass', f: rnd(600, 1100), f2: rnd(500, 1500), q: 6, dur: d, a: 0.03, vol: vol * 1.6 });
-      this.noise(o, { t, type: 'bandpass', f: rnd(2000, 3400), q: 5, dur: d * 0.8, a: 0.03, vol }); t += d + rnd(0, 0.08);
-    }
-  },
-  sting(v = 1) {
-    if (!ctx) return; const o = this.out(null, 0.9);
-    for (const f of [392, 415, 440, 466, 988, 1046]) this.tone(o, { type: 'sawtooth', f: f * 0.92, f2: f * 1.06, dur: rnd(1.1, 1.9), vol: 0.075 * v, a: 0.012 });
-    this.tone(o, { f: 58, f2: 28, dur: 1.4, vol: 0.9 * v }); this.noise(o, { type: 'highpass', f: 2600, dur: 0.5, vol: 0.16 * v });
-  },
-  scream() {
-    if (!ctx) return; const o = this.out(null, 0.7), T = ctx.currentTime, D = 1.5;
-    const sh = ctx.createWaveShaper(), c = new Float32Array(257); for (let i = 0; i < 257; i++) c[i] = Math.tanh((i / 128 - 1) * 5); sh.curve = c;
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(0.42, T + 0.03); g.gain.setValueAtTime(0.42, T + 1); g.gain.linearRampToValueAtTime(0.0001, T + D);
-    for (const [f, d] of [[620, 0], [655, 9], [930, -12], [1240, 6]]) {
-      const s = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(); s.type = 'sawtooth'; s.detune.value = d;
-      s.frequency.setValueAtTime(f * 0.6, T); s.frequency.exponentialRampToValueAtTime(f * 1.35, T + 0.18); s.frequency.exponentialRampToValueAtTime(f * 0.8, T + D);
-      v.frequency.value = rnd(22, 38); vg.gain.value = f * 0.11; v.connect(vg).connect(s.frequency); s.connect(sh); s.start(); v.start(); s.stop(T + D); v.stop(T + D);
-    }
-    sh.connect(g).connect(o); this.noise(o, { type: 'bandpass', f: 2200, f2: 1100, q: 0.8, dur: 1.4, vol: 0.55, a: 0.02 }); this.tone(o, { f: 70, f2: 26, dur: 1.5, vol: 1 });
-  },
-  ring(pos) {
-    if (!ctx) return; const o = this.out(pos, 0.6, 1.4, 1.9);
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) for (const f of [1270, 1690, 2540]) this.tone(o, { t: r * 0.75 + i * 0.05, f, dur: 0.09, vol: 0.075 });
-  },
-  // Telefonluren: brus och någon som andas
-  line(pos) {
-    if (!ctx) return null; const o = this.out(pos, 0.05, 0.35);
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 0.8; g.gain.value = 0.12;
-    s.connect(f).connect(g).connect(o); s.start(); const iv = setInterval(() => this.breath(pos, 0.5), 2600);
-    return { move: p => this.move(o, p), stop: () => { clearInterval(iv); try { s.stop(); } catch { /* redan stoppad */ } } };
-  },
-  // Egen liten vaggvisa i moll, speldosan saktar in mot slutet
-  musicbox(pos) {
-    if (!ctx) return; const o = this.out(pos, 0.9, 1.6, 2.6), m = [76, 72, 69, 71, 72, 69, 64, 0, 65, 69, 72, 71, 68, 64, 69, 0, 76, 72, 69, 77, 76, 72, 71, 68, 69]; let t = 0;
-    m.forEach((n, i) => { const f = 440 * 2 ** ((n - 57) / 12) * (1 - i * 0.0012); if (n) { this.tone(o, { t, f, dur: 1.1, vol: 0.13 }); this.tone(o, { t, f: f * 3.01, dur: 0.35, vol: 0.035 }); } t += 0.27 + i * i * 0.0011; });
-    return t;
-  },
-  buzz(pos) { if (!ctx) return; const o = this.out(pos, 0.4, 2); this.tone(o, { type: 'sawtooth', f: 100, dur: 0.35, vol: 0.16 }); this.noise(o, { type: 'highpass', f: 4000, dur: 0.1, vol: 0.3 }); },
-  powerUp() { if (!ctx) return; const o = this.out(null, 0.8); this.tone(o, { type: 'sawtooth', f: 28, f2: 100, dur: 2.6, vol: 0.28, a: 0.6 }); this.tone(o, { type: 'sawtooth', f: 42, f2: 150, dur: 2.4, vol: 0.14, a: 0.7 }); },
-  dawn() { if (!ctx) return; const o = this.out(null, 1); [220, 277.2, 329.6, 440, 554.4].forEach((f, i) => this.tone(o, { t: i * 0.35, f, dur: 6, vol: 0.09, a: 1.4 })); },
+  // ---------- Huset
+  creak(pos, vol = 0.6, dur) { if (ctx) this.play(this.out(pos, 0.7, 1.5), !pos || dur < 0.75 ? 'knarr_kort' : 'knarr', { vol: vol / 0.6, vary: 0.1 }); },
+  slam(pos) { if (ctx) this.play(this.out(pos, 1.2, 3), 'small'); },
+  clunk(pos, stor) { if (ctx) this.play(this.out(pos, 0.8, 2), stor ? 'spak' : 'las'); },
+  fuse(pos) { if (ctx) this.play(this.out(pos, 0.5, 1.4), 'sakring'); },
+  drip(pos) { if (ctx) this.play(this.out(pos, 0.8, 1.5), 'droppe', { vary: 0.12 }); },
+  splash(pos) { if (ctx) this.play(this.out(pos, 0.6), 'plask'); },
+  bang(pos) { if (ctx) this.play(this.out(pos, 1.3, 2.5), 'ror', { vary: 0.08 }); },
+  knock(pos) { if (ctx) this.play(this.out(pos, 1, 2), 'knack'); },
+  scrape(pos) { if (ctx) this.play(this.out(pos, 1, 1.8), 'skrap', { vary: 0.08 }); },
+  gust() { if (ctx) this.play(this.out(null, 0.5), 'vindpust', { vary: 0.12 }); },
+  buzz(pos) { if (ctx) this.play(this.out(pos, 0.4, 2), 'elfel'); },
+  powerUp() { if (ctx) this.play(this.out(null, 0.6), 'strom', { vary: 0 }); },
+  dawn() { if (ctx) this.play(this.out(null, 0.2), 'faglar', { vary: 0 }); },
+  thunder(d = 1) { if (ctx) this.play(this.out(null, 0.25), d < 0.35 ? 'aska_nara' : 'aska_fjarran', { vol: 1.2 - d * 0.6, vary: 0.08 }); }, // d 0 = rakt ovanför, 1 = långt bort
 
-  // ---------- Oväder
-  thunder(d = 1) { // d 0 = rakt ovanför, 1 = långt bort
-    if (!ctx) return; const o = this.out(null, 0.8), f = 1 - d * 0.6; o.gain.value *= 1.9; if (d < 0.35) { this.noise(o, { type: 'highpass', f: 1800, f2: 900, dur: 0.32, vol: 0.5 * f, a: 0.001 }); this.noise(o, { t: 0.05, f: 3000, f2: 200, dur: 0.6, vol: 0.6 * f, a: 0.002 }); }
-    let t = d < 0.35 ? 0.1 : 0; for (let i = 0; i < 5; i++) { this.noise(o, { t, buf: brownBuf, f: rnd(180, 420) * f + 60, f2: 45, dur: rnd(1.6, 3.4), vol: rnd(0.5, 1) * f, a: rnd(0.05, 0.4) }); t += rnd(0.25, 0.9); } this.tone(o, { f: 42, f2: 24, dur: 2.6, vol: 0.4 * f, a: 0.2 });
-  },
+  // ---------- Saker i handen
+  pick() { if (ctx) this.play(this.out(null, 0.15), 'ta'); },
+  click() { if (ctx) this.play(this.out(null, 0.12), 'knapp'); },
+  paper() { if (ctx) this.play(this.out(null, 0.1), 'papper'); },
+  cloth(pos) { if (ctx) this.play(this.out(pos, 0.3, 1), 'tyg'); },
+  glassTap(pos) { if (ctx) this.play(this.out(pos, 0.5), 'flaska'); },
+  glass(pos) { if (ctx) this.play(this.out(pos, 1.1, 2.4), 'kross'); },
+  drawer(pos) { if (ctx) this.play(this.out(pos, 0.8, 1.6), 'fack'); },
+  // Speldosan och vaggvisan ger tillbaka hur länge de spelar
+  musicbox(pos) { if (!ctx) return 0; this.play(this.out(pos, 0.7, 1.6), 'speldosa', { vary: 0 }); return 12.1; },
+  lullaby(pos) { if (!ctx) return 0; this.play(this.out(pos, 0.9, 3), 'vaggvisa', { vary: 0 }); return 9.1; },
 
-  // ---------- Röster: en liten formantsyntes som följer texten bokstav för bokstav
-  voice(text, pos, dur = 3, { pitch = 176, phone = true, vol = 1, rough = 0 } = {}) {
-    if (!ctx) return null; const o = this.out(pos, phone ? 0.12 : 0.6, phone ? 0.6 : 1.2, phone ? 1.5 : 1.8), T0 = ctx.currentTime + 0.05, seg = [];
-    for (const c of text.toLowerCase()) { if (VOW[c]) seg.push(['v', c, 1]); else if ('sz'.includes(c)) seg.push(['s', 5200, 0.7]); else if ('fvh'.includes(c)) seg.push(['s', c === 'h' ? 1300 : 3600, 0.4, c === 'v' ? 0.5 : 0]); else if ('ptkbdgcx'.includes(c)) seg.push(['p', { p: 900, b: 700, t: 3800, d: 3000 }[c] ?? 1900, 0.55]); else if ('mn'.includes(c)) seg.push(['n', [260, 1200, 2300], 0.6]); else if ('lrj'.includes(c)) seg.push(['n', c === 'l' ? [340, 1150, 2600] : c === 'r' ? [420, 1350, 1750] : [290, 2200, 2900], 0.5]); else if (',.?!'.includes(c)) seg.push(['q', 0, 2.2]); else if (c === ' ') seg.push(['q', 0, 0.25]); }
-    if (!seg.length) return o; const tot = seg.reduce((a, b) => a + b[2], 0), u = Math.min(0.135, dur * 0.86 / tot), T1 = T0 + tot * u + 0.2;
-    const saw = ctx.createOscillator(), vib = ctx.createOscillator(), vg = ctx.createGain(), gv = ctx.createGain(), ns = ctx.createBufferSource(), ga = ctx.createGain(), ff = ctx.createBiquadFilter(), gf = ctx.createGain(), sum = ctx.createGain(); saw.type = 'sawtooth'; vib.frequency.value = rough ? 31 : 5.2; vg.gain.value = rough ? pitch * 0.16 * rough : pitch * 0.012; vib.connect(vg).connect(saw.frequency); ns.buffer = noiseBuf; ns.loop = true; gv.gain.value = 0; ga.gain.value = 0; gf.gain.value = 0; ff.type = 'bandpass'; ff.Q.value = 1.4;
-    const F = [0, 1, 2].map(i => { const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = [6, 11, 13][i]; f.frequency.value = [450, 1500, 2500][i]; g.gain.value = [1.1, 0.9, 0.5][i]; gv.connect(f); ga.connect(f); f.connect(g).connect(sum); return f; }); saw.connect(gv); ns.connect(ga); ns.connect(ff).connect(gf).connect(sum);
-    let end = sum; if (phone) { const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), sh = ctx.createWaveShaper(), c = new Float32Array(129); for (let i = 0; i < 129; i++) c[i] = Math.tanh((i / 64 - 1) * 2.6); sh.curve = c; hp.type = 'highpass'; hp.frequency.value = 420; lp.type = 'lowpass'; lp.frequency.value = 2900; end.connect(hp).connect(sh).connect(lp); end = lp; }
-    const vo = ctx.createGain(); vo.gain.value = (phone ? 1.15 : 0.7) * vol; end.connect(vo).connect(o); let t = T0; const set = (p, v, k = 0.014) => p.setTargetAtTime(v, t, k);
-    seg.forEach(([k, x, w, extra], i) => { const d = w * u, fall = 1 - i / seg.length * 0.24, f0 = pitch * fall * (1 + 0.09 * Math.sin(i * 0.9) + (k === 'v' && i % 5 === 1 ? 0.1 : 0)); set(saw.frequency, f0, 0.03);
-      if (k === 'v' || k === 'n') { (k === 'v' ? VOW[x] : x).forEach((f, j) => set(F[j].frequency, f * (pitch < 120 ? 0.88 : 1.06), 0.018)); set(gv.gain, k === 'v' ? 0.5 : 0.22); set(ga.gain, k === 'v' ? 0.05 + rough * 0.12 : 0.02); set(gf.gain, 0); }
-      else if (k === 's') { set(ff.frequency, x, 0.006); set(gf.gain, 0.34); set(gv.gain, extra ? 0.14 : 0); set(ga.gain, 0); } else if (k === 'p') { set(gv.gain, 0, 0.008); set(ga.gain, 0); set(gf.gain, 0, 0.006); gf.gain.setTargetAtTime(0.5, t + d * 0.6, 0.003); gf.gain.setTargetAtTime(0, t + d * 0.6 + 0.014, 0.01); ff.frequency.setTargetAtTime(x, t, 0.004); } else { set(gv.gain, 0, 0.02); set(ga.gain, 0); set(gf.gain, 0); } t += d; });
-    set(gv.gain, 0); set(ga.gain, 0); set(gf.gain, 0); for (const n of [saw, vib, ns]) { n.start(T0); n.stop(T1); }
-    if (phone) { this.noise(o, { type: 'bandpass', f: 1800, q: 0.7, dur: T1 - T0 + 0.1, vol: 0.05, a: 0.03 }); } return o;
+  // ---------- Du och Elsa
+  heart(v) { if (ctx) this.play(this.out(null, 0), 'hjarta', { vol: v, vary: 0.02 }); },
+  rattle(pos, vol = 0.8) { if (ctx) this.play(this.out(pos, 0.5, 1.3), 'strupe', { vol, vary: 0.08 }); },
+  breath(pos, vol = 0.5) { if (ctx) this.play(this.out(pos, 0.3, 0.9), 'andas', { vol: vol / 0.55, vary: 0.06 }); },
+  whisper(pos, vol = 0.45) { if (ctx) this.play(this.out(pos, 0.6, 1), VISK[nytt('visk', VISK.length)], { vol: vol / 0.45, vary: 0.04 }); },
+  hum(pos) { if (ctx) this.play(this.out(pos, 1, 1.6), 'nynna', { vary: 0.02 }); },
+  cry(pos) { if (ctx) this.play(this.out(pos, 1, 1.6), 'grat', { vary: 0.02 }); },
+  sting(v = 1) { if (ctx) this.play(this.out(null, 0.5), 'chock', { vol: v, vary: 0.04 }); },
+  scream() { if (ctx) this.play(this.out(null, 0.5), 'skrik', { vary: 0.03 }); },
+
+  // ---------- Telefon och röster
+  ring(pos) { if (ctx) this.play(this.out(pos, 0.6, 1.4), 'ringsignal', { vary: 0 }); },
+  handset(pos, upp) { if (ctx) this.play(this.out(pos, 0.3, 1), upp ? 'lur_upp' : 'lur_ner'); },
+  line(pos) { // luren: brus, och någon som andas
+    if (!ctx) return null; const o = this.out(pos, 0.03, 0.35), b = this.play(o, 'lurbrus', { vary: 0, loop: true, in: 0.05 }), a = this.play(o, 'andas_lur', { vary: 0, t: 0.3 });
+    return { move: p => this.move(o, p), stop: () => { b?.stop(0.02); a?.stop(0.02); } };
+  },
+  voice(text, pos) {
+    if (!ctx) return null; const id = REPLIK[text.replace(/^– /, '')]; if (!id) return null;
+    const lur = id[2] === 'b', o = this.out(pos, lur ? 0.03 : 0.35, lur ? 0.5 : 1.3); this.play(o, id, { vary: 0 }); return o;
   },
 
   // ---------- Holm
-  holm(pos, kind) {
-    if (!ctx) return;
-    if (kind === 'mumble') { const l = ['var är du', 'jag hör dig', 'inte blunda', 'står du där', 'stå stilla nu', 'elsa, är det du']; this.voice(l[Math.random() * l.length | 0], pos, 1.9, { pitch: 82, phone: false, rough: 0.6, vol: 0.85 }); return; }
-    const o = this.out(pos, 0.7, 1.5, 1.6);
-    if (kind === 'huh') { this.voice('hmö?', pos, 0.5, { pitch: 104, phone: false, rough: 0.5, vol: 1.1 }); return; }
-    if (kind === 'sniff') { for (let i = 0; i < 3; i++) this.noise(o, { t: i * 0.42, type: 'bandpass', f: 900, f2: 2100, q: 2, dur: 0.26, a: 0.14, vol: 0.7 }); return; }
-    const T = ctx.currentTime, D = 1.25, sh = ctx.createWaveShaper(), c = new Float32Array(257), g = ctx.createGain(), f = ctx.createBiquadFilter(); for (let i = 0; i < 257; i++) c[i] = Math.tanh((i / 128 - 1) * 6); sh.curve = c; f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(500, T); f.frequency.linearRampToValueAtTime(980, T + 0.22); f.frequency.linearRampToValueAtTime(520, T + D);
-    g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(0.75, T + 0.06); g.gain.setValueAtTime(0.7, T + 0.75); g.gain.linearRampToValueAtTime(0.0001, T + D);
-    for (const [hz, d] of [[88, 0], [92, 14], [131, -9]]) { const s = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(); s.type = 'sawtooth'; s.detune.value = d; s.frequency.setValueAtTime(hz * 0.8, T); s.frequency.linearRampToValueAtTime(hz * 1.7, T + 0.25); s.frequency.linearRampToValueAtTime(hz * 0.9, T + D); v.frequency.value = rnd(24, 34); vg.gain.value = hz * 0.22; v.connect(vg).connect(s.frequency); s.connect(sh); s.start(); v.start(); s.stop(T + D); v.stop(T + D); }
-    sh.connect(f).connect(g).connect(o); this.noise(o, { type: 'bandpass', f: 1500, f2: 800, q: 0.8, dur: 1.1, vol: 0.5, a: 0.04 });
+  holm(pos, vad) {
+    if (!ctx) return; const o = this.out(pos, 0.7, 1.5);
+    if (vad === 'mumble') this.play(o, MUMMEL[nytt('mummel', MUMMEL.length)], { vary: 0.03 }); else if (vad === 'huh') this.play(o, Math.random() < 0.5 ? 'r_g7' : 'r_g8', { vary: 0.05 }); else if (vad === 'sniff') this.play(o, 'sniff'); else this.play(o, 'vral', { vary: 0.05 });
   },
-  boot(pos, run) { if (!ctx) return; const o = this.out(pos, 0.8, 1.7, 1.25); this.tone(o, { f: 82, f2: 38, dur: 0.14, vol: run ? 0.9 : 0.6 }); this.noise(o, { f: 1300, f2: 260, dur: 0.1, vol: run ? 0.8 : 0.5 }); this.noise(o, { t: 0.05, type: 'bandpass', f: 2100, f2: 900, q: 1.4, dur: 0.12, vol: 0.25 }); },
-  tap(pos) { if (!ctx) return; const o = this.out(pos, 0.9, 1.6, 1.3); this.noise(o, { type: 'bandpass', f: 1500, q: 5, dur: 0.05, vol: 0.9, a: 0.001 }); this.tone(o, { f: 610, f2: 520, dur: 0.07, vol: 0.3 }); },
-  keys(pos) { if (!ctx) return; const o = this.out(pos, 0.6, 1.3, 1); for (let i = 0; i < 6; i++) this.tone(o, { t: rnd(0, 0.22), f: rnd(3100, 6400), dur: rnd(0.05, 0.16), vol: 0.055 }); },
 
-  // ---------- Hiss, reservverk och prylar
-  gate(pos) { if (!ctx) return; const o = this.out(pos, 0.9, 1.6); let t = 0; for (let i = 0; i < 17; i++) { this.noise(o, { t, type: 'bandpass', f: rnd(1300, 2900), q: 5, dur: 0.06, vol: rnd(0.35, 0.7) }); this.tone(o, { t, f: rnd(420, 900), dur: 0.09, vol: 0.05 }); t += 0.05 + i * 0.0035; } },
+  // ---------- Hiss och reservverk
+  gate(pos, upp) { if (ctx) this.play(this.out(pos, 0.8, 1.6), 'grind', { i: upp ? 0 : 1, rate: 1.15, dur: 1.75, ut: 0.3 }); },
   motor(pos) {
-    if (!ctx) return null; const o = this.out(pos, 0.7, 2, 0.8), g = ctx.createGain(), f = ctx.createBiquadFilter(), T = ctx.currentTime; f.type = 'lowpass'; f.frequency.value = 420; g.gain.setValueAtTime(0.0001, T); g.gain.linearRampToValueAtTime(0.075, T + 1.1);
-    const src = [[49, 'sawtooth'], [98.6, 'triangle'], [147, 'sawtooth']].map(([hz, ty]) => { const s = ctx.createOscillator(); s.type = ty; s.frequency.setValueAtTime(hz * 0.55, T); s.frequency.linearRampToValueAtTime(hz, T + 1.3); s.connect(f); s.start(); return s; }); f.connect(g).connect(o);
-    const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; nf.type = 'bandpass'; nf.frequency.value = 700; nf.Q.value = 0.8; ng.gain.value = 0.1; n.connect(nf).connect(ng).connect(g); n.start();
-    let on = true; const iv = setInterval(() => { if (ctx.state !== 'running') return; this.noise(o, { type: 'bandpass', f: rnd(500, 1100), q: 4, dur: 0.08, vol: rnd(0.12, 0.3) }); if (Math.random() < 0.22) this.creak(pos, 0.3, 0.8); }, 640);
-    return { out: o, stop: () => { if (!on) return; on = false; clearInterval(iv); const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.12); for (const s of [...src, n]) s.stop(t + 0.8); } };
+    if (!ctx) return null; const o = this.out(pos, 0.5, 2); this.play(o, 'hiss_start'); const m = this.play(o, 'hissmotor', { loop: true, in: 1.2, vary: 0, t: 0.25 });
+    let on = true; const iv = setInterval(() => { if (on && ctx.state === 'running' && Math.random() < 0.6) this.play(o, Math.random() < 0.7 ? 'knarr_kort' : 'gnissel', { vol: rnd(0.15, 0.4), rate: 0.8, vary: 0.15 }); }, 1900);
+    return { out: o, stop: () => { if (!on) return; on = false; clearInterval(iv); m?.stop(0.12); this.play(o, 'hiss_stopp'); } };
   },
-  squeak(pos) { if (!ctx) return; const o = this.out(pos, 0.8, 1.4); this.tone(o, { type: 'sawtooth', f: rnd(900, 1300), f2: rnd(1500, 2100), dur: rnd(0.16, 0.32), vol: 0.26, a: 0.04 }); this.noise(o, { type: 'bandpass', f: 1600, q: 8, dur: 0.2, vol: 0.9 }); },
-  oil(pos) { if (!ctx) return; const o = this.out(pos, 0.7, 1.6); for (let i = 0; i < 16; i++) this.tone(o, { t: i * 0.13 + rnd(0, 0.08), f: rnd(120, 230), f2: rnd(260, 420), dur: 0.12, vol: rnd(0.12, 0.3) }); this.noise(o, { f: 500, f2: 260, dur: 2.6, vol: 0.35, a: 0.4 }); },
-  crank(pos, k = 0) { if (!ctx) return; const o = this.out(pos, 0.9, 1.9); this.noise(o, { type: 'bandpass', f: 1900, q: 4, dur: 0.05, vol: 0.9, a: 0.001 }); this.tone(o, { type: 'square', f: 130 + k * 60, f2: 70, dur: 0.1, vol: 0.22 }); this.noise(o, { t: 0.06, f: 300 + k * 500, f2: 120, dur: 0.24, vol: 0.5 + k * 0.5 }); },
-  genStart(pos, now) {
-    if (!ctx || gen) return; const o = this.out(pos, 0.9, 3.2, 0.9), s = ctx.createBufferSource(), g = ctx.createGain(), T = ctx.currentTime; s.buffer = engineBuf; s.loop = true; s.playbackRate.setValueAtTime(now ? 1 : 0.32, T); s.playbackRate.linearRampToValueAtTime(1.04, T + 2.4); g.gain.setValueAtTime(now ? 0.7 : 0.25, T); g.gain.linearRampToValueAtTime(0.8, T + 2); s.connect(g).connect(o); s.start(); gen = { s, g };
-    if (!now) { this.noise(o, { f: 900, f2: 80, dur: 0.9, vol: 1 }); this.tone(o, { f: 60, f2: 30, dur: 1, vol: 0.9 }); }
-  },
-  genStop() { if (!gen) return; try { gen.s.stop(); } catch { /* redan stoppad */ } gen = null; },
-  drawer(pos) { if (!ctx) return; const o = this.out(pos, 1, 1.6); this.noise(o, { type: 'bandpass', f: 420, f2: 900, q: 1.6, dur: 0.75, vol: 0.7, a: 0.08 }); for (let i = 0; i < 6; i++) this.noise(o, { t: 0.08 + i * 0.1, type: 'bandpass', f: rnd(1400, 2400), q: 6, dur: 0.03, vol: 0.3 }); this.tone(o, { t: 0.72, f: 190, f2: 150, dur: 0.5, vol: 0.2 }); },
-  glassTap(pos) { if (!ctx) return; const o = this.out(pos, 0.5, 1.2); this.tone(o, { f: 2380, dur: 0.12, vol: 0.12 }); this.tone(o, { f: 4110, dur: 0.07, vol: 0.08 }); this.noise(o, { type: 'bandpass', f: 3000, q: 4, dur: 0.03, vol: 0.4 }); },
-  glass(pos) { if (!ctx) return; const o = this.out(pos, 1.1, 2.4, 1.2); this.noise(o, { type: 'highpass', f: 2600, f2: 4200, dur: 0.22, vol: 1, a: 0.001 }); this.noise(o, { type: 'bandpass', f: 1300, q: 1.2, dur: 0.12, vol: 0.8, a: 0.001 }); for (let i = 0; i < 18; i++) this.tone(o, { t: rnd(0.02, 0.6) ** 1.4, f: rnd(2200, 7200), dur: rnd(0.05, 0.24), vol: rnd(0.03, 0.09) }); },
-  cloth(pos) { if (!ctx) return; const o = this.out(pos, 0.3, 1); this.noise(o, { type: 'bandpass', f: 1200, f2: 2300, q: 0.8, dur: 0.45, a: 0.12, vol: 0.3 }); },
-
-  // Frid: samma vaggvisa, men i dur och hela vägen fram
-  lullaby(pos) {
-    if (!ctx) return 0; const o = this.out(pos, 1, 3, 2.2), m = [76, 73, 69, 71, 73, 69, 64, 0, 66, 69, 73, 71, 69, 0, 69, 73, 76, 78, 76, 73, 71, 73, 69, 0, 81]; let t = 0; m.forEach((n, i) => { if (n) { const f = 440 * 2 ** ((n - 57) / 12); this.tone(o, { t, f, dur: 1.5, vol: 0.12 }); this.tone(o, { t, f: f * 3.01, dur: 0.4, vol: 0.03 }); if (i % 4 === 0) this.tone(o, { t, f: f / 4, dur: 2, vol: 0.09, a: 0.03 }); } t += 0.34 + (i > 19 ? 0.12 : 0); }); return t;
-  },
+  squeak(pos) { if (ctx) this.play(this.out(pos, 0.7, 1.4), 'gnissel', { vary: 0.08 }); },
+  oil(pos) { if (ctx) this.play(this.out(pos, 0.6, 1.6), 'olja'); },
+  crank(pos, k = 0) { if (!ctx) return; const o = this.out(pos, 0.8, 1.9); this.play(o, 'vev', { rate: 0.92 + k * 0.2 }); if (k > 0.25) this.play(o, 'diesel_start', { t: 0.08, vol: k * 0.8, rate: 0.6 + k * 0.3, dur: 0.25 + k * 0.4, ut: 0.2, in: 0.02 }); }, // hostar till när det nästan tar
+  genStart(pos, redan) { if (!ctx || gen) return; const o = this.out(pos, 0.6, 3.2); if (!redan) this.play(o, 'diesel_start', { vary: 0 }); gen = this.play(o, 'diesel', { loop: true, vary: 0, t: redan ? 0 : 1.6, in: redan ? 0.1 : 2 }) ?? { stop() {} }; },
+  genStop() { gen?.stop(0.05); gen = null; },
 
   // ---------- Mikrofon (frivillig): Holm hör om du pratar. Ljudet lämnar aldrig enheten och sparas inte.
   async micOn() { if (mic || !ctx) return !!mic; try { const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }), a = ctx.createAnalyser(); a.fftSize = 512; ctx.createMediaStreamSource(st).connect(a); mic = { st, a, d: new Float32Array(512) }; return true; } catch { return false; } },

@@ -1,0 +1,167 @@
+Ljuden i Nattpasset
+
+Inspelningarna kommer från Freesound (freesound.org) genom datamängden FSD50K.
+Alla är släppta av upphovspersonerna med CC0 1.0, alltså fria att använda utan villkor:
+https://creativecommons.org/publicdomain/zero/1.0/
+De är klippta, renade och blandade för spelet.
+
+Replikerna är datorgjort tal från Chatterbox Multilingual (Resemble AI, MIT-licens).
+Ingen verklig persons röst är efterhärmad.
+
+Tack till dem som spelade in:
+
+caged birds need H2o & light.aif – batchku – https://freesound.org/s/10332/
+no escape.aif – batchku – https://freesound.org/s/10338/
+piano bat flys away.aif – batchku – https://freesound.org/s/10339/
+ice door 2.aif – batchku – https://freesound.org/s/10344/
+fingernails won't save you 2.aif – batchku – https://freesound.org/s/10360/
+a#2.wav – angstrom – https://freesound.org/s/11072/
+growl1.wav – ubecareful – https://freesound.org/s/20208/
+whisper trail 2.ogg – Black Boe – https://freesound.org/s/22329/
+timp64_D#_p3.flac – spt3125 – https://freesound.org/s/24823/
+stringharmonics.wav – stomachache – https://freesound.org/s/47429/
+Footsteps Metallic Muffled Louder.wav – RutgerMuller – https://freesound.org/s/50724/
+Footsteps on Tiles.wav – RutgerMuller – https://freesound.org/s/50725/
+Inhale_10115b.wav – otherthings – https://freesound.org/s/65621/
+hisscrackle.wav – kfractal – https://freesound.org/s/87078/
+Skinnjacka.wav – Ryding – https://freesound.org/s/97167/
+Vårjacka.wav – Ryding – https://freesound.org/s/97171/
+Wood_Scrape_Soft_Close.aif – RutgerMuller – https://freesound.org/s/104006/
+Scream_aaa-1.aif – RutgerMuller – https://freesound.org/s/104033/
+Scream_ooa-1.aif – RutgerMuller – https://freesound.org/s/104038/
+Squeaking Metal Closet Door in Basement 1.aif – RutgerMuller – https://freesound.org/s/104367/
+drawer open.WAV – rpew1 – https://freesound.org/s/108475/
+Scary scream 2.wav – Ryding – https://freesound.org/s/110140/
+Lift running - doors close and open.wav – soundmary – https://freesound.org/s/117620/
+Door opening; unlocking_1-2.aif – domrodrig – https://freesound.org/s/119077/
+Unlock and Lock the Front door.wav – FunnyMan374 – https://freesound.org/s/128178/
+Open and close kitchen drawer.wav – jakobhandersen – https://freesound.org/s/133829/
+MECH007 – mitchelk – https://freesound.org/s/136762/
+Four_Voices_Whispering.wav – geoneo0 – https://freesound.org/s/143902/
+huge_hammer.aif – Ferdinger – https://freesound.org/s/146257/
+Velociraptor_Sniffs.aif – crcavol – https://freesound.org/s/154642/
+CHAIR,_WOODEN_SQUEAKS2.wav – rightpurdy – https://freesound.org/s/159645/
+drop into lake.wav – vancer – https://freesound.org/s/162208/
+Bottle Smashes Hammer Hits Finale FF226.aif – martinimeniscus – https://freesound.org/s/164328/
+Male voice screaming loudly – Dinsfire – https://freesound.org/s/169628/
+Female scream 02 – missozzy – https://freesound.org/s/169811/
+clock / music-box spring mechanism wind-up – OrbitalChiller – https://freesound.org/s/171233/
+Groan_male_normalised.wav – Adam_N – https://freesound.org/s/171758/
+glass4.wav – drewkelly – https://freesound.org/s/171998/
+woman humming – PSsoundproject – https://freesound.org/s/183565/
+strongenoughwhisper.wav – Engelique – https://freesound.org/s/192646/
+Four_Voices_Whispering_5.wav – geoneo0 – https://freesound.org/s/193808/
+Four_Voices_Whispering_4.wav – geoneo0 – https://freesound.org/s/193809/
+Four_Voices_Whispering_3.wav – geoneo0 – https://freesound.org/s/193810/
+Four_Voices_Whispering_6.wav – geoneo0 – https://freesound.org/s/193812/
+Four_Voices_Whispering_5_wEcho.wav – geoneo0 – https://freesound.org/s/193814/
+SZ_Zombies_04.wav – PaulMorek – https://freesound.org/s/196718/
+SZ_Zombies_01.wav – PaulMorek – https://freesound.org/s/196721/
+SZ_Zombies_05.wav – PaulMorek – https://freesound.org/s/196723/
+drops2.WAV – Millavsb – https://freesound.org/s/197885/
+two drops.WAV – Millavsb – https://freesound.org/s/197900/
+Goblin Heavy Breathing.wav – spookymodem – https://freesound.org/s/202095/
+Window Whoosh – junkfood2121 – https://freesound.org/s/204347/
+Breathe In.wav – Dvideoguy – https://freesound.org/s/207778/
+PageRustle – Tomoyo Ichijouji – https://freesound.org/s/211246/
+whispers and screams – Fyodore – https://freesound.org/s/211872/
+Girl sings "Laa" – maurolupo – https://freesound.org/s/213259/
+ceramicCups7.wav – kikuchiyo – https://freesound.org/s/214193/
+Cell door 4.aiff – kd_jack – https://freesound.org/s/214232/
+"Behind you" whisper – pjhodson – https://freesound.org/s/223412/
+Creepy Whispering – RaspberryTickle – https://freesound.org/s/234044/
+thunder rumble 1.wav – FenrirFangs – https://freesound.org/s/234736/
+Girl_Two_Screams.wav – tcrocker68 – https://freesound.org/s/235595/
+Thunder – Vurca – https://freesound.org/s/237519/
+thunder.wav – hifijohn – https://freesound.org/s/242586/
+Keys Jangling.wav – sophiehall3535 – https://freesound.org/s/248036/
+floorboards creaking – stondi – https://freesound.org/s/248258/
+footsteps in a water puddle – hintringer – https://freesound.org/s/249911/
+running through a puddle – hintringer – https://freesound.org/s/249930/
+deep inhale.wav – Reitanna – https://freesound.org/s/252225/
+Birds_Chirping.wav – CapsLok – https://freesound.org/s/254081/
+tractor-engine-start.wav – radwoc – https://freesound.org/s/256808/
+Glass Bottles rattle and chink – LampEight – https://freesound.org/s/259671/
+Keys moving – kd_jack – https://freesound.org/s/261466/
+Gym Lights Powering Up – OBXJohn – https://freesound.org/s/262510/
+Elevator goes up – edhutschek – https://freesound.org/s/263829/
+easy breathing 7/14.mp3 – Jeffreys2 – https://freesound.org/s/264042/
+Old Phone_01.flac – shandonsound – https://freesound.org/s/267199/
+rotary phone receiver pick up put down_2.wav – lwdickens – https://freesound.org/s/269379/
+Old Elevator Door Closing.wav – ryanharding95 – https://freesound.org/s/272435/
+Opening Old Elevator Door.wav – ryanharding95 – https://freesound.org/s/272438/
+lino_01c_barefeet_run.wav – sturmankin – https://freesound.org/s/272540/
+Big door creak.wav – jemburyturner – https://freesound.org/s/273466/
+Glass Bottle Shatter.wav – qyxs – https://freesound.org/s/273647/
+water drop 1.aif – beskhu – https://freesound.org/s/273870/
+creaky wooden door.ogg – adharca – https://freesound.org/s/275471/
+Dragons Dying Breath – MickBoere – https://freesound.org/s/276577/
+Ghostly Whispers – dimbark1 – https://freesound.org/s/316797/
+Creak 12.wav – jameswrowles – https://freesound.org/s/323553/
+Creak 3.wav – jameswrowles – https://freesound.org/s/323558/
+water gurgle.wav – noahspidey2 – https://freesound.org/s/324332/
+Door open close int flat hard 2.wav – Adam_N – https://freesound.org/s/324508/
+wood on wood taps.flac – arseniiv – https://freesound.org/s/327817/
+Fork scraping metal 3 – humanoide7000 – https://freesound.org/s/328525/
+Random Grunting – jlaclare – https://freesound.org/s/329908/
+Splashing water bathroom – cabled_mess – https://freesound.org/s/333349/
+january birds yorkshire.wav – cybergrrl – https://freesound.org/s/334520/
+painful_squeek_rust.wav – j1987 – https://freesound.org/s/335752/
+music box - wind up 02.wav – Anthousai – https://freesound.org/s/336607/
+Metallic_Barrel_Hits_Various.wav – mickyman5000 – https://freesound.org/s/340496/
+Electricity 1 – PureAudioNinja – https://freesound.org/s/341609/
+Letter Opening1.wav – achase4u – https://freesound.org/s/341805/
+MONTECOT_Mélissa_2015_2016_monsters_voices.wav – iut_Paris8 – https://freesound.org/s/345034/
+Glass Break 001.wav – VSokorelos – https://freesound.org/s/346173/
+Sniffles_04.wav – Adam_N – https://freesound.org/s/346678/
+Sniffles_03.wav – Adam_N – https://freesound.org/s/346679/
+Distant Thunder Clap_Gentle.wav – mikala_oidua – https://freesound.org/s/347562/
+thunder crack.wav – cognito perceptu – https://freesound.org/s/347853/
+thunder boom.wav – cognito perceptu – https://freesound.org/s/347855/
+Glockenspiel_08_e3_03 – cabled_mess – https://freesound.org/s/348877/
+Glockenspiel_15_g3_01 – cabled_mess – https://freesound.org/s/348884/
+Glockenspiel_35_c4_04 – cabled_mess – https://freesound.org/s/348910/
+Knocking_03.wav – Adam_N – https://freesound.org/s/349285/
+Knocking_14.wav – Adam_N – https://freesound.org/s/349301/
+place glass object.wav – milpower – https://freesound.org/s/353105/
+Muffled Female Cry.wav – DissingCreeps – https://freesound.org/s/359154/
+Phone Hang Up Hard.MP3 – FunWithSound – https://freesound.org/s/361154/
+basement Pravdi st. 24 160928_0260.wav – AlexanderChe – https://freesound.org/s/362431/
+Indoor Footsteps.wav – dkiller2204 – https://freesound.org/s/366111/
+Flashlight clicking.wav – Marissrar – https://freesound.org/s/366897/
+Female sobbing – MadamVicious – https://freesound.org/s/368388/
+VSH-24-knuckle-thump-metal pipe-long.wav – newagesoup – https://freesound.org/s/369094/
+VSH-33-knuckle-thump-metal pipe-short-rattle.wav – newagesoup – https://freesound.org/s/369135/
+Cello Section - tremolo - E2 (trem_E1_v2_1.wav) – Samulis – https://freesound.org/s/372860/
+Timpani - rolls - C#3 (Timpani3_Roll_v3_rr1_Sum.wav) – Samulis – https://freesound.org/s/373939/
+Violin Section - tremolo - B5 (VlnEns_Trem_B4_v2.wav) – Samulis – https://freesound.org/s/374613/
+Zombie Breathing Groan – xSylviaMoonx – https://freesound.org/s/377337/
+Female groaning creepy – BlueSiren – https://freesound.org/s/377737/
+Asoada impact low tube.wav – CawawaC – https://freesound.org/s/378558/
+Splashes In A Bathtub.wav – bbrocer – https://freesound.org/s/382649/
+Paper Fluttering.wav – bbrocer – https://freesound.org/s/382654/
+Ratchet - Stahlwille - Tighten 4 – ldezem – https://freesound.org/s/386205/
+Breathe 2 – _stubb – https://freesound.org/s/389651/
+Turn crank_Squeak_Old_Metal_Machine_Loop.wav – AslakHostaker – https://freesound.org/s/395041/
+Male Death 2 – scorpion67890 – https://freesound.org/s/396799/
+barefoot hall running – Splushionsindasky – https://freesound.org/s/397333/
+Engine, motor (loopable) – Dominik_W – https://freesound.org/s/398675/
+Girl Screaming_04.wav – tomattka – https://freesound.org/s/400182/
+01_light_rain_against_closed_windows_indoors.wav – DrMaysta – https://freesound.org/s/402549/
+WoodType_1_Footstep_LeatherBoot.wav – monte32 – https://freesound.org/s/405112/
+door metal big heavy close kinda slam thud echo offmic.wav – kyles – https://freesound.org/s/406197/
+telephone_hang up_near.wav – _stubb – https://freesound.org/s/406240/
+Male dress shoes_fast walk_draggingly slow.wav – tlcolbe – https://freesound.org/s/406678/
+Footsteps On Wood – JordanWoodland – https://freesound.org/s/407450/
+Eerie Wind – BenjaminNelan – https://freesound.org/s/410369/
+Sniff.MP3 – SoundsForHim – https://freesound.org/s/412854/
+Evil Exhale – Mafon2 – https://freesound.org/s/414693/
+empty bottles bumping together – Fugeni – https://freesound.org/s/416285/
+Empty Beer Bottles Clinking, Clanking.wav – Fugeni – https://freesound.org/s/416288/
+Inhale.wav – green3y3guy – https://freesound.org/s/420855/
+footsteps on metal floor.wav – niamhd00145229 – https://freesound.org/s/422687/
+WindWhistleReverb2.wav – ciaranm758 – https://freesound.org/s/422863/
+zombie breath – derjuli – https://freesound.org/s/426229/
+Big impact.wav – AudioPapkin – https://freesound.org/s/430977/
+Ghost sigh2.wav – DissingCreeps – https://freesound.org/s/431980/
+Scared Breathing 2.flac – TheCurlyOne – https://freesound.org/s/434548/

@@ -70,7 +70,7 @@ export function makeCellar(c) {
     if (!lift.busy) return; const a = lift.t; lift.t += dt;
     if (lift.ph === 'close') {
       const scare = lift.dir > 0 && lift.first; if (scare) SCARE.forEach(([t, z, p], i) => { if (a < t && lift.t >= t) { flick.seq = [[true, set.soft ? 0.7 : 0.36], [false, 0.1]]; flick.off = true; flick.t = flick.seq[0][1]; mon.show(24 + (i === 2 ? 0.05 : 0), z, p); i ? mon.faceTo(24, 11.6) : mon.faceTo(24, 2); if (i) { audio.sting(0.35 + i * 0.3); buzzAll(0.5 + i * 0.2, 140); } else audio.whisper(V(24, 1.6, 8.6), 0.8); if (i === 2) audio.rattle(V(24, 1.6, 10.3), 1.4); } });
-      if (lift.t > (scare ? 5.4 : 2)) { lift.ph = 'move'; lift.t = 0; lift.motor = audio.motor(spk()); lf.shaft.visible = true; lift.s = lift.dir > 0 ? 0 : lf.D; if (scare) call([[0.3, '– Vakt? Jag ser att hissen går.', 2.8], [3.4, '– Holm är kvar där nere. Det var han som blinkade.', 3.5], [7.2, '– Han ser ingenting längre. Men han hör allt.', 3.4], [10.9, '– Gå långsamt. Stå still när han lyssnar.', 3.4]]);
+      if (lift.t > (scare ? 5.4 : 2)) { lift.ph = 'move'; lift.t = 0; lift.motor = audio.motor(spk()); lf.shaft.visible = true; lift.s = lift.dir > 0 ? 0 : lf.D; if (scare) call([[0.3, '– Vakt? Jag ser att hissen går.', 2.8], [3.4, '– Holm är kvar där nere. Det var han som blinkade.', 3.5], [7.2, '– Han ser ingenting längre. Men han hör allt.', 3.4], [10.9, '– Rör dig långsamt. Stå still när han lyssnar.', 3.4]]);
         else if (lift.dir < 0 && G.power && !G.peace) call([[0.5, '– Ljuset är tillbaka. Då vet hon var du är.', 3.3], [4.2, '– Hon letar inte efter dig. Hon letar efter flickan.', 3.6], ...(G.band ? [[8.2, '– Har du hennes namnband? Lägg det i Majs säng.', 4]] : [])]); }
     } else if (lift.ph === 'move') {
       const left = lift.dir > 0 ? lf.D - lift.s : lift.s, want = Math.max(0.08, Math.min(0.64, left * 1.1)); lift.v += (want - lift.v) * Math.min(1, dt * 1.6); lift.s = clamp(lift.s + lift.dir * lift.v * dt, 0, lf.D);
@@ -78,7 +78,7 @@ export function makeCellar(c) {
       place(); const g = lift.at === 'up' ? L.up : L.down; g.position.y = lift.at === 'up' ? lift.s : lift.s - lf.D; if (lift.at === 'up' && lift.dir > 0 && mon.root.visible) { mon.root.position.y = lift.s; if (lift.s > 2.5) { mon.hide(); mon.root.position.y = 0; } }
       // halvvåningen: en docka på väg ner, hon själv på väg upp
       const inR = lift.s > 2.1 && lift.s < 4.9; lampOf('mellan').on = inR && lift.dir > 0; lampOf('mellan').pos.set(24.3, lift.s - 4.05, 10.2); K.flame.visible = inR && lift.dir > 0; if (inR && lift.dir < 0 && G.power && !G.peace && lift.at === 'up') { if (!mon.root.visible) { mon.show(24, 10.05, 'reach'); mon.faceTo(24, 11.6); audio.breath(V(24, 1.5, 10.2), 1); } mon.root.position.y = lift.s - 4.3; if (lift.s < 3.3 && !lift.recess) { lift.recess = 1; audio.sting(0.9); buzzAll(1, 220); flick.seq = [[true, 0.5]]; flick.off = true; flick.t = 0.5; } if (lift.recess && flick.off && lift.s < 3.1) { mon.hide(); } } else if (lift.dir < 0 && mon.root.visible) { mon.hide(); mon.root.position.y = 0; }
-      if (left < 0.004) { g.position.y = 0; L.up.position.y = L.down.position.y = 0; lf.shaft.visible = false; lift.motor?.stop(); lift.motor = null; audio.clunk(spk(), true); buzzAll(0.6, 90); lift.ph = 'open'; lift.t = 0; lift.gTo = 0; audio.gate(spk()); lf.show(lift.at === 'down' ? 'K' : '1'); lampOf('mellan').on = false; K.flame.visible = false; mon.hide(); mon.root.position.y = 0; }
+      if (left < 0.004) { g.position.y = 0; L.up.position.y = L.down.position.y = 0; lf.shaft.visible = false; lift.motor?.stop(); lift.motor = null; buzzAll(0.6, 90); lift.ph = 'open'; lift.t = 0; lift.gTo = 0; audio.gate(spk(), true); lf.show(lift.at === 'down' ? 'K' : '1'); lampOf('mellan').on = false; K.flame.visible = false; mon.hide(); mon.root.position.y = 0; }
     } else if (lift.t > 1.3) { (lift.at === 'up' ? lf.gUp : lf.gDown).shut = false; lift.busy = false; arrive(); }
   }
   function arrive() {
@@ -148,6 +148,7 @@ export function makeCellar(c) {
     // fötterna under lakanet
     if (!ev.sheet && room === 'tvatt' && !G.power) { ev.sheet = 1; mon.show(18.6, 52.55, 'idle'); mon.faceTo(18.6, 48); } if (ev.sheet === 1) { const d = dist2D(mon.pos, head.pos); if (d < 1.9 || room !== 'tvatt' || head.pos.z > 52.4) { ev.sheet = 2; if (room === 'tvatt') { flick.seq = [[true, set.soft ? 0.8 : 0.45]]; flick.off = true; flick.t = flick.seq[0][1]; audio.whisper(V(18.6, 1.6, 52.6), 0.9); K.sheets.filter(m => Math.abs(m.position.z - 52.2) < 0.1).forEach(m => { m.swing = 0.5; }); } mon.hide(); } }
     if (G.valve < 1 && (ev.drop2 = (ev.drop2 ?? 2) - dt) < 0) { ev.drop2 = rnd(1.4, 4); audio.drip(V(rnd(4, 26), 0.2, 47.3)); }
+    if ((ev.amb2 = (ev.amb2 ?? 12) - dt) < 0 && H.st !== 'chase') { ev.amb2 = rnd(13, 30); const a = rnd(0, 6.3), r = rnd(8, 13), p = V(head.pos.x + Math.cos(a) * r, rnd(0.4, 2.4), head.pos.z + Math.sin(a) * r); [() => audio.bang(p), () => audio.scrape(p), () => audio.gust(), () => audio.creak(p, 0.6), () => audio.cry(p)][Math.random() * 5 | 0](); }
     if (set.mic && audio.micLevel) { const l = audio.micLevel(); mic = Math.max(l, mic - dt * 2); if (l > 0.16 && (ev.micT = (ev.micT ?? 0) - dt) < 0) { ev.micT = 0.5; hear(head.pos.x, head.pos.z, 3 + l * 14, 'voice'); if (!ev.micSaid && H.d < 9) { ev.micSaid = 1; say('Han hör din röst.', 3); } } }
   }
   function reset() {
@@ -160,5 +161,5 @@ export function makeCellar(c) {
     if (G.zone === 'down') { lift.first = false; lift.at = 'down'; lf.gDown.shut = false; lf.show('K'); place(); zone('down'); }
   }
   function respawn(died) { if (died) { H.mercy++; bottles.forEach(o => { if (o.state === 3) o.reset(); }); } putPlayer(24, 49.3, 0); startHolm(6 + Math.min(6, H.mercy * 1.5)); H.t = 2; }
-  return { cull, H, holm, lift, hear, update, reset, restore, respawn, ride, genOn, bottles, inCab, power: () => { lift.gTo = 0; lf.gUp.shut = false; lf.show('1'); audio.gate(spk()); } };
+  return { cull, H, holm, lift, hear, update, reset, restore, respawn, ride, genOn, bottles, inCab, power: () => { lift.gTo = 0; lf.gUp.shut = false; lf.show('1'); audio.gate(spk(), true); } };
 }

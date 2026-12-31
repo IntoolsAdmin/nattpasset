@@ -15,8 +15,10 @@ Ett skräckspel för Meta Quest 2 och för skärm. Du är nattvakt på ett nedla
 | Höger spak | Vrid dig |
 | Greppknapp | Ta saker och öppna dörrar |
 | Avtryckare | Tänd och släck ficklampan |
+| A eller X | Visa uppdraget |
+| B eller Y | Meny: fortsätt, inställningar, avsluta |
 
-Kör med hörlurar och gott om plats omkring dig. Blir du åksjuk kan du välja teleport och stegvis vridning på startsidan.
+Kör med hörlurar och gott om plats omkring dig. Blir du åksjuk kan du välja teleport och stegvis vridning på startsidan eller i menyn.
 
 ## På skärm
 
@@ -31,4 +33,5 @@ Spelet har plötsliga skrämseleffekter, höga ljud och blinkande ljus. Blinkand
 - `index.html` och `js/`: spelet. Det finns inget byggsteg.
 - `vendor/`: [three.js](https://threejs.org), MIT-licens.
 - `fonts/`: typsnitten med sina licenser.
+- `ljud/`: inspelningar med CC0-licens och datorgjort tal. Källorna står i [ljud/KALLOR.txt](ljud/KALLOR.txt).
 - `windows/`: källkoden till Windowsprogrammet. Bygg enligt första raderna i `build.mjs`.

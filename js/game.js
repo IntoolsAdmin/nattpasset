@@ -76,7 +76,7 @@ const veil = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 16), new THREE.Sha
 const fade = { v: 1, to: 1, sp: 2 }; let vig = 0;
 
 // ---------- Värld
-$('load').firstChild.style.width = '6%';
+$('load').firstChild.style.width = '6%'; const ljud = audio.load();
 await Promise.all(['40px "Reenie Beanie"', '40px "Special Elite"', '500 40px "Barlow Condensed"', '700 40px "Barlow Condensed"'].map(f => document.fonts.load(f, 'Åäö').catch(() => 0)));
 const mats = await makeMaterials(p => { $('load').firstChild.style.width = 10 + p * 70 + '%'; });
 const L = buildLevel(mats, scene), mon = new Monster(mats, scene), hud = new Hud(camera), label = new Label(scene), watch = new Watch(mats);
@@ -143,8 +143,8 @@ const dl = lampMesh(mats); dl.position.set(2.08, 0.765, 3.36); dl.rotation.y = 0
 const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, fog: false })); bulb.position.set(2.13, 1.18, 3.47); scene.add(bulb); lampOf('desk').pos.set(2.15, 1.12, 3.52);
 let line = null, lineV = null;
 add({ id: 'phone', pos: V(1.86, 0.87, 3.56), r: 0.2, label: 'Svara', on: () => ev.phone === 1, grab(h) {
-  ev.phone = 2; ev.call = 0; h.g.add(hs); if (h === eye) { hs.position.set(-0.3, -0.2, -0.4); hs.rotation.set(0, 0.3, 1.2); } else { hs.position.set(0, 0, -0.02); hs.rotation.set(0, 0, P2); } audio.click(); line = audio.line(head.pos);
-}, drop() { hsHome(); audio.clunk(V(1.86, 0.87, 3.56)); line?.stop(); line = null; if (ev.phone === 2) { ev.phone = 3; hud.clear(); if (!ev.lampOut) killDesk(0.8); } }, reset() { line?.stop(); line = null; hsHome(); } });
+  ev.phone = 2; ev.call = 0; h.g.add(hs); if (h === eye) { hs.position.set(-0.3, -0.2, -0.4); hs.rotation.set(0, 0.3, 1.2); } else { hs.position.set(0, 0, -0.02); hs.rotation.set(0, 0, P2); } audio.handset(head.pos, true); line = audio.line(head.pos);
+}, drop() { hsHome(); audio.handset(V(1.86, 0.87, 3.56)); line?.stop(); line = null; if (ev.phone === 2) { ev.phone = 3; hud.clear(); if (!ev.lampOut) killDesk(0.8); } }, reset() { line?.stop(); line = null; hsHome(); } });
 const mb = musicBox(mats); mb.position.set(21.45, 0.6, 15.72); mb.rotation.y = Math.PI + 0.3; scene.add(mb);
 
 // Ljusen på altaret
@@ -157,7 +157,7 @@ const wax = new THREE.Group(), flames = []; for (const [x, z, h] of [[-0.62, -0.
 const slots = [26.2, 26.5, 26.8].map(x => { const m = fuseMesh(mats); m.position.set(x, 1.45, 16.27); m.scale.setScalar(1.25); m.visible = false; scene.add(m); return m; });
 add({ id: 'box', pos: V(26.5, 1.45, 16.24), r: 0.42, get label() { return G.fuses > 0 ? 'Sätt i säkring' : 'Elskåp'; }, on: () => G.placed < 3, grab(h) {
   if (!G.fuses) { audio.click(); hud.say(`Det saknas ${3 - G.placed === 1 ? 'en säkring' : 3 - G.placed === 2 ? 'två säkringar' : 'tre säkringar'}.`, 3, { now: true }); return; }
-  G.fuses--; slots[G.placed].visible = true; G.placed++; audio.clunk(this.pos); buzz(h, 0.7, 70); if (G.placed === 3) hud.say('Dra ner huvudspaken.', 4, { now: true }); save();
+  G.fuses--; slots[G.placed].visible = true; G.placed++; audio.fuse(this.pos); buzz(h, 0.7, 70); if (G.placed === 3) hud.say('Dra ner huvudspaken.', 4, { now: true }); save();
 } });
 const lev = leverMesh(mats); lev.position.set(27.45, 1.4, 16.36); scene.add(lev); let levA = 0; const levPos = V();
 const setLever = a => { levA = a; lev.rotation.x = 0.95 - a * 1.9; levPos.set(27.45, 1.4 + Math.sin(0.95 - a * 1.9) * 0.27, 16.36 - Math.cos(0.95 - a * 1.9) * 0.27); }; setLever(0);
@@ -336,7 +336,7 @@ const LINES = [[0.8, '– Vaktrummet? Strömmen är bruten i hela huset.', 3.4],
 function updateEvents(dt) {
   const room = L.roomAt(head.pos.x, head.pos.z);
   if (ev.phone <= 1) { if ((ev.ringT -= dt) < 0 && ev.rings < 9 && room === 'guard') { ev.phone = 1; ev.rings++; audio.ring(V(1.86, 0.85, 3.6)); ev.ringT = 3.4; if (ev.rings === 1) { hud.say(G.xr ? 'Greppa luren med greppknappen.' : 'Titta på telefonen och tryck E.', 5); if (G.xr) hud.say('B eller Y öppnar menyn.', 4); } } if (ev.phone === 1) hs.position.y = 0.868 + (ev.ringT > 2 ? Math.abs(Math.sin(G.t * 60)) * 0.003 : 0); }
-  if (ev.phone === 2) { const a = ev.call; ev.call += dt; for (const [t, s, d] of LINES) if (a < t && ev.call >= t) { hud.say(s, d, { now: true }); hs.getWorldPosition(hp); lineV = audio.voice(s, hp, d); } hs.getWorldPosition(hp); line?.move(hp); audio.move(lineV, hp); if (ev.call > 11.4) { ev.phone = 3; line?.stop(); line = null; audio.clunk(hp); if (eye.held?.id === 'phone') release(eye); if (!ev.lampOut) killDesk(0.5); } }
+  if (ev.phone === 2) { const a = ev.call; ev.call += dt; for (const [t, s, d] of LINES) if (a < t && ev.call >= t) { hud.say(s, d, { now: true }); hs.getWorldPosition(hp); lineV = audio.voice(s, hp, d); } hs.getWorldPosition(hp); line?.move(hp); audio.move(lineV, hp); if (ev.call > 11.4) { ev.phone = 3; line?.stop(); line = null; audio.handset(hp); if (eye.held?.id === 'phone') release(eye); if (!ev.lampOut) killDesk(0.5); } }
   if (ev.deskT > 0 && (ev.deskT -= dt) <= 0) { lampOf('desk').on = false; audio.buzz(lampOf('desk').pos); audio.slam(V(12, 1.5, 9)); if (!G.torch) hud.say('Ta ficklampan på skrivbordet.', 4); }
   // första skymten: någon står i månljuset längst bort
   if (ev.glimpse === 0 && G.torch && room === 'corridor') { ev.glimpse = 1; ev.gT = 5.5; mon.show(27.9, 9.3, 'idle'); mon.faceTo(0, 9.3); }
@@ -349,7 +349,12 @@ function updateEvents(dt) {
   if (levAuto) { setLever(clamp(levA + dt * 1.9)); if (levA >= 1) { levAuto = false; halfOn(); } }
   if (ev.peaceT !== undefined) updatePeace(dt); if (G.zone === 'down') return; rooms(dt, room);
   // husets egna ljud
-  if ((ev.amb -= dt) < 0 && !G.peace) { ev.amb = rnd(9, 24); const a = rnd(0, 6.3), r = rnd(5, 10), p = V(head.pos.x + Math.cos(a) * r, rnd(0.5, 2.8), head.pos.z + Math.sin(a) * r); [() => audio.creak(p, 0.7), () => audio.bang(p), () => audio.creak(p, 0.5), () => G.collected && audio.whisper(p, 0.35), () => { audio.bare(p); setTimeout(() => audio.bare(p), 420); setTimeout(() => audio.bare(p), 800); }][Math.random() * 5 | 0](); }
+  if ((ev.amb -= dt) < 0 && !G.peace) {
+    ev.amb = rnd(9, 24); const a = rnd(0, 6.3), pt = r => V(head.pos.x + Math.cos(a) * r, rnd(0.5, 2.8), head.pos.z + Math.sin(a) * r), p = pt(rnd(5, 10)), far = pt(rnd(9, 13)), n = G.fuses + G.placed;
+    const alt = [() => audio.creak(p, 0.7), () => audio.creak(p, 0.5), () => audio.bang(p), () => { audio.bare(p); setTimeout(() => audio.bare(p), 420); setTimeout(() => audio.bare(p), 800); }, () => audio.knock(far), () => audio.gust()];
+    if (n) alt.push(() => audio.whisper(p, 0.35), () => audio.scrape(far)); if (n && !G.fin && G.t > (ev.song ?? 0)) alt.push(...Array(3).fill(() => { ev.song = G.t + 100; ev.amb += 8; Math.random() < 0.6 ? audio.hum(far) : audio.cry(far); })); // hon nynnar eller gråter någonstans i huset
+    alt[Math.random() * alt.length | 0]();
+  }
   if ((ev.drip -= dt) < 0) { ev.drip = rnd(1.2, 3.4); if (head.pos.x > 13) audio.drip(V(20.5, 0.7, 3.1)); }
 }
 const sees = (x, y, z, cos = 0.55) => { hp.set(x - head.pos.x, y - head.pos.y, z - head.pos.z); const d = hp.length(); return hp.dot(head.fwd) / d > cos && L.los(head.pos.x, head.pos.z, x, z); };
@@ -615,5 +620,6 @@ document.addEventListener('visibilitychange', () => { document.hidden ? audio.su
 
 const seenT = new Set(); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k] && !seenT.has(m[k])) { seenT.add(m[k]); renderer.initTexture(m[k]); } });
 toMenu(); resetEv(); mon.pose('lunge'); renderer.compile(scene, camera); menuPose(); step(0.016); draw();
+await Promise.race([ljud, new Promise(q => setTimeout(q, 15000))]); // telefonen och stegen ska finnas från början
 $('load').hidden = true; $('play').hidden = false; last = performance.now(); renderer.setAnimationLoop(tick);
-if (/[#&]test/.test(location.hash)) window.T = { draw, G, L, mon, director, head, rig, camera, renderer, scene, things, hands, eye, ev, fin, flick, look, press, release, putPlayer, begin, step, win, caught, halfOn, finale, peace, cellar, storm, strike, save, load, newGame, goal, store, stat, toMenu, giveTorch, walk, get crouch() { return crouch; }, set crouch(v) { crouch = v; }, set, THREE, fade, spot, hemi, monsterSeen, keys, nearest, hud, vrMenu, openMenu, closeMenu };
+if (/[#&]test/.test(location.hash)) window.T = { draw, G, L, mon, director, head, rig, camera, renderer, scene, things, hands, eye, ev, fin, flick, look, press, release, putPlayer, begin, step, win, caught, halfOn, finale, peace, cellar, storm, strike, save, load, newGame, goal, store, stat, toMenu, giveTorch, walk, audio, get crouch() { return crouch; }, set crouch(v) { crouch = v; }, set, THREE, fade, spot, hemi, monsterSeen, keys, nearest, hud, vrMenu, openMenu, closeMenu };

@@ -11,7 +11,7 @@ const here = import.meta.dirname, root = path.dirname(here), work = path.resolve
 const { version } = JSON.parse(await readFile(path.join(here, 'package.json'), 'utf8')), ELECTRON = '45.8.2';
 const src = path.join(work, 'app'); await rm(src, { recursive: true, force: true }); await mkdir(path.join(src, 'game'), { recursive: true });
 for (const f of ['main.js', 'preload.js', 'package.json']) await cp(path.join(here, f), path.join(src, f));
-for (const f of ['index.html', 'js', 'vendor', 'fonts']) await cp(path.join(root, f), path.join(src, 'game', f), { recursive: true });
+for (const f of ['index.html', 'js', 'vendor', 'fonts', 'ljud']) await cp(path.join(root, f), path.join(src, 'game', f), { recursive: true });
 
 const [out] = await packager({
   dir: src, out: path.join(work, 'out'), overwrite: true, platform: 'win32', arch: 'x64', electronVersion: ELECTRON, electronZipDir: zips, asar: true, prune: false, quiet: true,
