@@ -18,8 +18,8 @@ let vrOK = false, why = ''; try { vrOK = !!navigator.xr && await navigator.xr.is
 const ALL = [ // sista fältet: v = headset, f = skärm, a = Windowsprogrammet
   ['diff', 'Svårighet', [['lugn', 'Lugn'], ['normal', 'Normal'], ['mard', 'Mardröm']], 'vfa'],
   ['move', 'Förflyttning', [['smooth', 'Gå mjukt'], ['tele', 'Teleport']], 'v'],
-  ['turn', 'Vridning', [['snap', 'Stegvis'], ['smooth', 'Mjuk']], 'v'],
-  ['vig', 'Tunnelseende vid gång', [[true, 'På'], [false, 'Av']], 'v'],
+  ['turn', 'Vridning', [['smooth', 'Mjuk'], ['fast', 'Mjuk, snabb'], ['slow', 'Mjuk, långsam'], ['snap', 'Stegvis']], 'v'],
+  ['vig', 'Tunnelseende i rörelse', [[true, 'På'], [false, 'Av']], 'v'],
   ['seat', 'Spelar', [[false, 'Stående'], [true, 'Sittande']], 'v'],
   ['lum', 'Ljusstyrka', [[0.8, 'Mörk'], [1, 'Normal'], [1.45, 'Ljus']], 'vfa'],
   ['gfx', 'Grafik', [['hi', 'Hög'], ['lo', 'Låg']], 'fa'],
@@ -30,7 +30,8 @@ const ALL = [ // sista fältet: v = headset, f = skärm, a = Windowsprogrammet
 ];
 const OPTS = ALL.filter(o => o[3].includes(app ? 'a' : vrOK ? 'v' : 'f') || (vrOK && !quest && !app && o[3].includes('f'))), BOPTS = vrOK && !app ? ALL.filter(o => o[3].includes('v')) : OPTS;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* lagring saknas */ } } };
-const set = { diff: 'normal', move: 'smooth', turn: 'snap', vig: true, soft: false, seat: false, sens: 1, full: true, lum: 1, gfx: touchy ? 'lo' : 'hi', ...store.get('nattpasset'), mic: false };
+const set = { diff: 'normal', move: 'smooth', turn: 'smooth', vig: true, soft: false, seat: false, sens: 1, full: true, lum: 1, gfx: touchy ? 'lo' : 'hi', ...store.get('nattpasset'), mic: false };
+if (set.v !== 3) { set.v = 3; set.turn = 'smooth'; } // stegvis vridning var förvalt i äldre versioner och upplevdes som hack
 const stat = { ends: [], best: {}, notes: 0, ...store.get('nattpasset-stat') };
 const optText = o => o[2].find(v => v[0] === set[o[0]])?.[1] ?? o[2][0][1];
 let onSet = [];
@@ -471,7 +472,7 @@ function walk(mx, mz, run, dt) {
   const sp = (player.running ? 3.05 : low ? 0.95 : 1.75) * Math.min(1, l); if (l > 0.12 && G.mode === 'play') { const v = sp / l * dt, s = Math.sin(head.yaw), c = Math.cos(head.yaw); p.x += (mx * c + mz * s) * v; p.z += (-mx * s + mz * c) * v; }
   L.push(p, 0.2); const dx = p.x - head.pos.x, dz = p.z - head.pos.z; rig.position.x += dx; rig.position.z += dz; head.pos.x = p.x; head.pos.z = p.z;
   const m = l > 0.12 ? Math.hypot(dx, dz) : 0, hush = sp < 1.05, r = hush ? 1.3 : player.running ? 11 : 4.8; stepAcc += m; if (stepAcc > (player.running ? 1 : hush ? 0.55 : 0.72)) { stepAcc = 0; audio.step(player.running, L.inLift(head.pos.x, head.pos.z) ? 'metal' : ROOMS[L.roomAt(head.pos.x, head.pos.z)].snd, hush ? 0.3 : 1); loud = Math.max(loud, r / 11); cellar.hear(head.pos.x, head.pos.z, r); }
-  vig += ((G.xr && set.vig && m > 0.001 ? 1 : 0) - vig) * Math.min(1, dt * 7); if (!G.xr && m > 0) bob += m * 7.5;
+  vig += ((G.xr && set.vig ? Math.max(m > 0.001 ? 1 : 0, Math.min(0.7, Math.abs(turnV) * 0.5)) : 0) - vig) * Math.min(1, dt * 7); if (!G.xr && m > 0) bob += m * 7.5;
 }
 let bob = 0;
 function inputFlat(dt) {
@@ -484,9 +485,10 @@ function pad(dt) {
   gp.run = false; const g = navigator.getGamepads?.().find?.(g => g && g.mapping === 'standard'); if (!g) return; const dz = v => Math.abs(v) < 0.16 ? 0 : v, b = g.buttons.map(b => b.pressed), hit = i => b[i] && !gp.b[i]; gp.x = dz(g.axes[0]); gp.y = dz(g.axes[1]); touch.mx += gp.x; touch.my += gp.y; const k = 2.4 * set.sens * dt; look.y -= dz(g.axes[2]) * k; look.p = clamp(look.p - dz(g.axes[3]) * k * 0.7, -1.45, 1.45); gp.run = b[7] || b[10];
   if (hit(0) || hit(2)) { if (G.mode === 'won') press(eye); else useEye(); } if (hit(1)) crouch = !crouch; if (hit(3)) toggleTorch(); if (hit(9)) pause(); gp.b = b;
 }
-const mtx = new THREE.Matrix4(), scl = V();
+const mtx = new THREE.Matrix4(), scl = V(), TURN = { slow: 1.15, smooth: 1.95, fast: 2.9 }; let turnV = 0;
+function evenDt(ses, dt) { const T = 1 / (ses.frameRate || 0); return isFinite(T) ? Math.min(0.05, Math.max(1, Math.round(dt / T)) * T) : dt; }
 function inputXR(frame, dt) {
-  const ses = renderer.xr.getSession(), ref = renderer.xr.getReferenceSpace(); readHead(); if (!ses || !ref) return; let mx = 0, mz = 0, run = false; const edges = [];
+  const ses = renderer.xr.getSession(), ref = renderer.xr.getReferenceSpace(); readHead(); if (!ses || !ref) return; let mx = 0, mz = 0, run = false, turnTo = 0; const edges = [];
   for (const h of Object.values(hands)) h.g.visible = false;
   for (const src of ses.inputSources) {
     const h = hands[src.handedness]; if (!h || !src.gripSpace) continue; const gp = frame.getPose(src.gripSpace, ref), rp = frame.getPose(src.targetRaySpace, ref); if (!gp || !rp) continue;
@@ -495,10 +497,12 @@ function inputXR(frame, dt) {
     if (tr !== h.tr) edges.push([h, 'tr', tr]); if (sq !== h.sq) edges.push([h, 'sq', sq]); h.tr = tr; h.sq = sq; h.mesh.openH.visible = !(sq || h.held || G.torch === h); h.mesh.fist.visible = !h.mesh.openH.visible;
     if (src.handedness === 'left') { if (set.move === 'smooth') { mx = ax; mz = ay; } if (g.buttons[3]?.pressed) h.run = true; if (Math.hypot(ax, ay) < 0.3) h.run = false; run = !!h.run; }
     else {
-      if (set.turn === 'smooth') { if (Math.abs(ax) > 0.25) turnRig(-ax * 1.9 * dt); } else if (Math.abs(ax) > 0.65) { if (snapReady) { snapReady = false; turnRig(-Math.sign(ax) * Math.PI / 6); } } else if (Math.abs(ax) < 0.35) snapReady = true;
+      if (set.turn !== 'snap') { const a = Math.abs(ax); turnTo = a > 0.15 ? -Math.sign(ax) * ((a - 0.15) / 0.85) ** 1.4 * TURN[set.turn] : 0; } else if (Math.abs(ax) > 0.65) { if (snapReady) { snapReady = false; turnRig(-Math.sign(ax) * Math.PI / 6); } } else if (Math.abs(ax) < 0.35) snapReady = true;
     }
     if (set.move === 'tele' && G.mode === 'play' && (src.handedness === 'left' || Math.abs(ax) < 0.5)) { if (ay < -0.6) { tele.on = src.handedness; } else if (tele.on === src.handedness && Math.hypot(ax, ay) < 0.35) { tele.on = false; teleLine.visible = teleRing.visible = false; if (tele.ok) { rig.position.x += tele.x - head.pos.x; rig.position.z += tele.z - head.pos.z; fade.v = Math.max(fade.v, 0.85); audio.step(false, 'lino'); readHead(); } } }
   }
+  // Mjuk vridning: fart upp och ner på en tiondel, och exakt lika stora steg per visad bild även när klockan darrar
+  const tdt = evenDt(ses, dt); turnV += (turnTo - turnV) * (1 - Math.exp(-tdt * (turnTo ? 13 : 20))); if (!turnTo && Math.abs(turnV) < 0.02) turnV = 0; if (turnV) turnRig(turnV * tdt);
   walk(mx, mz, run, dt); rig.updateMatrixWorld(true);
   for (const h of Object.values(hands)) if (h.g.visible) { h.g.getWorldPosition(h.pos); h.fwd.set(0, 0, -1).applyQuaternion(h.g.getWorldQuaternion(q0)); h.pos.addScaledVector(h.fwd, 0.03); if (h.seen && dt > 0.001) { const v = V().subVectors(h.pos, h.was).divideScalar(dt); h.vel.lerp(v.clampLength(0, 12), 0.55); } h.was.copy(h.pos); h.seen = true; } else { h.seen = false; h.vel.set(0, 0, 0); }
   for (const [h, b, down] of edges) { if (down) { if (!press(h, b) && b === 'tr' && !h.held && (h === G.torch)) toggleTorch(); } else if (h.held && h.btn === b) release(h); }
@@ -534,8 +538,9 @@ function flatPerf(ms) { // svag dator: först lägre upplösning, sedan enklare 
 
 // ---------- Huvudslinga
 let last = 0, heartT = 0, slow = 0, frames = 0, tier = 0;
-function perf(ms) { // sänker skuggkvaliteten om headsetet inte hinner med
-  if (!G.xr || G.mode !== 'play' || ms > 120) return; frames++; if (ms > 16.5) slow++; if (frames < 220) return; if (slow > 90 && tier < 2) { tier++; if (tier === 1) { spot.shadow.mapSize.set(256, 256); spot.shadow.map?.dispose(); spot.shadow.map = null; dust.visible = false; } else { spot.castShadow = false; } } frames = slow = 0;
+function perf(ms) { // sänker skuggkvaliteten om headsetet inte hinner med: tappade bilder märks mest när man vrider sig
+  if (!G.xr || G.mode !== 'play' || ms > 120) return; const T = 1000 / (renderer.xr.getSession()?.frameRate || 72); frames++; if (ms > T * 1.5) slow++; if (frames < 220) return;
+  if (slow > (tier ? 40 : 18) && tier < 2) { tier++; if (tier === 1) { spot.shadow.mapSize.set(256, 256); spot.shadow.map?.dispose(); spot.shadow.map = null; dust.visible = false; } else spot.castShadow = false; } frames = slow = 0;
 }
 let errs = 0;
 function tick(now, frame) {
