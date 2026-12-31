@@ -5,6 +5,7 @@ import { buildLevel, ROOMS } from './level.js';
 import { Monster } from './monster.js';
 import { makeCellar } from './kallarspel.js';
 import { Post } from './post.js';
+import { VrMenu } from './vrmeny.js';
 import { fuseMesh, batteryMesh, keyMesh, phoneBase, handset, lampMesh, musicBox, lever as leverMesh, torchMesh, handMesh, Watch, noteMesh, Hud, Label, NOTES } from './props.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -334,7 +335,7 @@ function killDesk(delay) { ev.lampOut = true; ev.deskT = delay; }
 const LINES = [[0.8, '– Vaktrummet? Strömmen är bruten i hela huset.', 3.4], [4.6, '– Elsa är inte i sin säng.', 2.8], [8, '– Titta inte bort från henne. Vad du än gör, titta inte b', 3.6]];
 function updateEvents(dt) {
   const room = L.roomAt(head.pos.x, head.pos.z);
-  if (ev.phone <= 1) { if ((ev.ringT -= dt) < 0 && ev.rings < 9 && room === 'guard') { ev.phone = 1; ev.rings++; audio.ring(V(1.86, 0.85, 3.6)); ev.ringT = 3.4; if (ev.rings === 1) hud.say(G.xr ? 'Greppa luren med greppknappen.' : 'Titta på telefonen och tryck E.', 5); } if (ev.phone === 1) hs.position.y = 0.868 + (ev.ringT > 2 ? Math.abs(Math.sin(G.t * 60)) * 0.003 : 0); }
+  if (ev.phone <= 1) { if ((ev.ringT -= dt) < 0 && ev.rings < 9 && room === 'guard') { ev.phone = 1; ev.rings++; audio.ring(V(1.86, 0.85, 3.6)); ev.ringT = 3.4; if (ev.rings === 1) { hud.say(G.xr ? 'Greppa luren med greppknappen.' : 'Titta på telefonen och tryck E.', 5); if (G.xr) hud.say('B eller Y öppnar menyn.', 4); } } if (ev.phone === 1) hs.position.y = 0.868 + (ev.ringT > 2 ? Math.abs(Math.sin(G.t * 60)) * 0.003 : 0); }
   if (ev.phone === 2) { const a = ev.call; ev.call += dt; for (const [t, s, d] of LINES) if (a < t && ev.call >= t) { hud.say(s, d, { now: true }); hs.getWorldPosition(hp); lineV = audio.voice(s, hp, d); } hs.getWorldPosition(hp); line?.move(hp); audio.move(lineV, hp); if (ev.call > 11.4) { ev.phone = 3; line?.stop(); line = null; audio.clunk(hp); if (eye.held?.id === 'phone') release(eye); if (!ev.lampOut) killDesk(0.5); } }
   if (ev.deskT > 0 && (ev.deskT -= dt) <= 0) { lampOf('desk').on = false; audio.buzz(lampOf('desk').pos); audio.slam(V(12, 1.5, 9)); if (!G.torch) hud.say('Ta ficklampan på skrivbordet.', 4); }
   // första skymten: någon står i månljuset längst bort
@@ -424,7 +425,7 @@ function dropAll() { for (const h of [hands.left, hands.right, eye]) if (h.held)
 function newGame(from = null) {
   dropAll(); Object.assign(G, FRESH, { start: G.t, mode: 'play', prog: G.t, placeAt: null }); G.read = new Set(); if (G.torch) { scene.add(torch); torch.position.set(2.72, 0.797, 3.8); torch.rotation.set(0, 1.9, 0); G.torch = null; torchGl.visible = true; watch.g.removeFromParent(); }
   L.lamps.forEach(l => { l.on = l.startOn; l.k = 1; }); things.forEach(o => o.reset?.()); L.body.visible = true; L.horse.rotation.x = 0; L.dolls.forEach(g => { g.rotation.y = g.home; }); slots.forEach(s => { s.visible = false; }); cullT = 0; setLever(0); levAuto = false; lampOf('exit').power = 1.6; L.tubeMat.color.setHex(0x15171a); L.doors.forEach(D => { D.angle = D.target = D.start; D.locked = D.startLocked; D.slam = false; });
-  mon.hide(); mon.root.position.y = 0; director.reset(); resetEv(); cellar.reset(); flick.seq = []; flick.off = false; flick.k = 1; flick.next = 25; hud.clear(); veil.material.uniforms.w.value = 0; fade.v = 1; fade.to = 0; fade.sp = 0.7; crouch = false; if (from) load(from); G.place = 3;
+  mon.hide(); mon.root.position.y = 0; director.reset(); resetEv(); cellar.reset(); flick.seq = []; flick.off = false; flick.k = 1; flick.next = 25; hud.clear(); veil.material.uniforms.w.value = 0; fade.v = 1; fade.to = 0; fade.sp = 0.7; crouch = false; if (from) { load(from); if (G.xr) hud.say('B eller Y öppnar menyn.', 4); } G.place = 3;
 }
 function menuPose() { const d = rnd(13.4, 15.4); mon.show(d, rnd(8.9, 9.7), ['idle', 'tilt', 'peek', 'cover', 'back', 'reach'][Math.random() * 6 | 0]); mon.faceTo(9, 9.5); }
 function toMenu() { G.mode = 'menu'; dropAll(); cellar.reset(); audio.chase(0); audio.tension(0); showStat(); $('st').hidden = true; label.hide(); hud.clear(); veil.material.uniforms.w.value = 0; L.lamps.forEach(l => { l.on = l.startOn; }); L.tubeMat.color.setHex(0x15171a); fin.dark = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.position.set(8.6, 1.55, 9.45); camera.rotation.set(0, -P2 + 0.34, 0); fade.v = 1; fade.to = 0; fade.sp = 1; mon.root.position.y = 0; menuPose(); flick.next = 3; $('menu').hidden = false; $('x').hidden = $('touch').hidden = true; for (const h of Object.values(hands)) h.g.visible = false; torch.visible = !G.torch; }
@@ -488,13 +489,14 @@ function pad(dt) {
 const mtx = new THREE.Matrix4(), scl = V(), TURN = { slow: 1.15, smooth: 1.95, fast: 2.9 }; let turnV = 0;
 function evenDt(ses, dt) { const T = 1 / (ses.frameRate || 0); return isFinite(T) ? Math.min(0.05, Math.max(1, Math.round(dt / T)) * T) : dt; }
 function inputXR(frame, dt) {
-  const ses = renderer.xr.getSession(), ref = renderer.xr.getReferenceSpace(); readHead(); if (!ses || !ref) return; let mx = 0, mz = 0, run = false, turnTo = 0; const edges = [];
+  const ses = renderer.xr.getSession(), ref = renderer.xr.getReferenceSpace(); readHead(); if (!ses || !ref) return; let mx = 0, mz = 0, run = false, turnTo = 0, wantMenu = false; const edges = [];
   for (const h of Object.values(hands)) h.g.visible = false;
   for (const src of ses.inputSources) {
     const h = hands[src.handedness]; if (!h || !src.gripSpace) continue; const gp = frame.getPose(src.gripSpace, ref), rp = frame.getPose(src.targetRaySpace, ref); if (!gp || !rp) continue;
     h.src = src; h.g.visible = true; mtx.fromArray(rp.transform.matrix).decompose(h.g.position, h.g.quaternion, scl); const p = gp.transform.position; h.g.position.set(p.x, p.y, p.z);
     const g = src.gamepad; if (!g) continue; const tr = (g.buttons[0]?.value ?? 0) > 0.5, sq = (g.buttons[1]?.value ?? 0) > 0.5, ax = g.axes[2] ?? 0, ay = g.axes[3] ?? 0;
     if (tr !== h.tr) edges.push([h, 'tr', tr]); if (sq !== h.sq) edges.push([h, 'sq', sq]); h.tr = tr; h.sq = sq; h.mesh.openH.visible = !(sq || h.held || G.torch === h); h.mesh.fist.visible = !h.mesh.openH.visible;
+    const by = !!g.buttons[5]?.pressed || !!g.buttons[12]?.pressed, ax2 = !!g.buttons[4]?.pressed; if (by && !h.by) wantMenu = true; if (ax2 && !h.ax && G.mode === 'play') hud.say(goal(), 4, { now: true }); h.by = by; h.ax = ax2;
     if (src.handedness === 'left') { if (set.move === 'smooth') { mx = ax; mz = ay; } if (g.buttons[3]?.pressed) h.run = true; if (Math.hypot(ax, ay) < 0.3) h.run = false; run = !!h.run; }
     else {
       if (set.turn !== 'snap') { const a = Math.abs(ax); turnTo = a > 0.15 ? -Math.sign(ax) * ((a - 0.15) / 0.85) ** 1.4 * TURN[set.turn] : 0; } else if (Math.abs(ax) > 0.65) { if (snapReady) { snapReady = false; turnRig(-Math.sign(ax) * Math.PI / 6); } } else if (Math.abs(ax) < 0.35) snapReady = true;
@@ -507,6 +509,21 @@ function inputXR(frame, dt) {
   for (const h of Object.values(hands)) if (h.g.visible) { h.g.getWorldPosition(h.pos); h.fwd.set(0, 0, -1).applyQuaternion(h.g.getWorldQuaternion(q0)); h.pos.addScaledVector(h.fwd, 0.03); if (h.seen && dt > 0.001) { const v = V().subVectors(h.pos, h.was).divideScalar(dt); h.vel.lerp(v.clampLength(0, 12), 0.55); } h.was.copy(h.pos); h.seen = true; } else { h.seen = false; h.vel.set(0, 0, 0); }
   for (const [h, b, down] of edges) { if (down) { if (!press(h, b) && b === 'tr' && !h.held && (h === G.torch)) toggleTorch(); } else if (h.held && h.btn === b) release(h); }
   if (tele.on) teleAim(hands[tele.on]);
+  if (wantMenu) openMenu();
+}
+// ---------- Menyn i VR: världen står still medan den är uppe
+const vrMenu = new VrMenu(rig, { opts: BOPTS, text: optText, cycle, goal: () => (G.mode === 'play' ? goal() : ''), buzz, resume: closeMenu, restart() { closeMenu(); newGame(); }, leave() { closeMenu(); renderer.xr.getSession()?.end(); } });
+function openMenu() { if (vrMenu.open || G.mode === 'menu') return; G.paused = true; turnV = 0; tele.on = false; teleLine.visible = teleRing.visible = false; label.hide(); audio.suspend(); hud.m.visible = false; vrMenu.show(head); veil.material.uniforms.f.value = Math.max(0.55, fade.v); veil.material.uniforms.v.value = 0; veil.visible = true; }
+function closeMenu() { if (!vrMenu.open) return; vrMenu.hide(); G.paused = false; audio.resume(); last = performance.now(); for (const h of Object.values(hands)) { h.tr = h.nowTr ?? false; if (!h.held) h.sq = h.nowSq ?? false; h.by = true; h.seen = false; } }
+function menuXR(frame) {
+  const ses = renderer.xr.getSession(), ref = renderer.xr.getReferenceSpace(); if (!ses || !ref || !frame) return; let close = false;
+  for (const src of ses.inputSources) {
+    const h = hands[src.handedness]; if (!h || !src.gripSpace) continue; const gp = frame.getPose(src.gripSpace, ref), rp = frame.getPose(src.targetRaySpace, ref); if (!gp || !rp) continue;
+    h.src = src; mtx.fromArray(rp.transform.matrix).decompose(h.g.position, h.g.quaternion, scl); const o = h.g.position.clone(), p = gp.transform.position; h.g.position.set(p.x, p.y, p.z); h.g.visible = true;
+    const g = src.gamepad; h.nowTr = (g?.buttons[0]?.value ?? 0) > 0.5; h.nowSq = (g?.buttons[1]?.value ?? 0) > 0.5; const by = !!g?.buttons[5]?.pressed || !!g?.buttons[12]?.pressed; if (by && !h.by) close = true; h.by = by;
+    vrMenu.point(src.handedness, h, o, h.g.quaternion, h.nowTr || !!g?.buttons[4]?.pressed); if (!vrMenu.open) return;
+  }
+  if (close) closeMenu(); else vrMenu.update();
 }
 
 // ---------- Ljudbild och status på skärmen
@@ -544,8 +561,8 @@ function perf(ms) { // sänker skuggkvaliteten om headsetet inte hinner med: tap
 }
 let errs = 0;
 function tick(now, frame) {
-  const raw = now - last; last = now; if (G.paused) { draw(); return; } const ses = renderer.xr.getSession(); if (ses && ses.visibilityState !== 'visible') { renderer.render(scene, camera); return; }
-  const dt = Math.min(0.05, raw / 1000); perf(raw); flatPerf(raw); try { step(dt, frame); } catch (e) { if (errs++ < 5) console.error(e); } draw(); // ett enstaka fel får aldrig frysa bilden
+  const raw = now - last; last = now; if (G.paused) { if (vrMenu.open) try { menuXR(frame); } catch (e) { if (errs++ < 5) console.error(e); } draw(); return; } const ses = renderer.xr.getSession(); if (ses && ses.visibilityState !== 'visible') { renderer.render(scene, camera); return; }
+  const dt = clamp(raw / 1000, 0, 0.05); perf(raw); flatPerf(raw); try { step(dt, frame); } catch (e) { if (errs++ < 5) console.error(e); } draw(); // ett enstaka fel får aldrig frysa bilden
 }
 function step(dt, frame) {
   G.t += dt; updateStorm(dt);
@@ -568,7 +585,7 @@ function step(dt, frame) {
 }
 
 // ---------- Startsidan
-const kd = $('keys'), showKeys = xr => { kd.replaceChildren(); for (const [a, b] of xr ? [['Vänster spak', 'gå, lite för att smyga, tryck in för att springa'], ['Höger spak', 'vrid dig'], ['Greppknapp', 'ta, håll och öppna dörrar'], ['Avtryckare', 'ficklampa av och på']] : touchy ? [['Vänster halva', 'dra för att gå, långt för att springa'], ['Höger halva', 'dra för att titta']] : [['W A S D', 'gå, håll Skift för att springa'], ['Mus', 'titta'], ['E eller klick', 'ta och öppna'], ['F', 'ficklampa'], ['C', 'huka och smyg'], ['Tab', 'visa uppdraget'], ['Esc', 'paus'], ...(app ? [['F11', 'helskärm av och på']] : [])]) { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; kd.append(t, d); } };
+const kd = $('keys'), showKeys = xr => { kd.replaceChildren(); for (const [a, b] of xr ? [['Vänster spak', 'gå, lite för att smyga, tryck in för att springa'], ['Höger spak', 'vrid dig'], ['Greppknapp', 'ta, håll och öppna dörrar'], ['Avtryckare', 'ficklampa av och på'], ['A eller X', 'visa uppdraget'], ['B eller Y', 'meny, paus och inställningar']] : touchy ? [['Vänster halva', 'dra för att gå, långt för att springa'], ['Höger halva', 'dra för att titta']] : [['W A S D', 'gå, håll Skift för att springa'], ['Mus', 'titta'], ['E eller klick', 'ta och öppna'], ['F', 'ficklampa'], ['C', 'huka och smyg'], ['Tab', 'visa uppdraget'], ['Esc', 'paus'], ...(app ? [['F11', 'helskärm av och på']] : [])]) { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; kd.append(t, d); } };
 let useSave = true;
 function showStat() { // sparat spel, bästa tid och hittade slut
   const o = store.get('nattpasset-spar'), ok = o?.v === 2; $('sv').hidden = !ok; if (ok) { const where = o.zone === 'down' ? 'källaren' : o.half ? 'hissen' : 'vaktrummet'; $('svt').textContent = useSave ? `Fortsätter från ${where}, ${Math.max(1, Math.round(o.t / 60))} min in.` : 'Börjar om från början.'; $('svb').textContent = useSave ? 'Nytt spel i stället' : 'Fortsätt sparat spel'; }
@@ -587,8 +604,8 @@ async function startVR() {
   $('vr').disabled = true; audio.init();
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] });
-    s.addEventListener('end', () => { audio.suspend(); G.xr = false; toMenu(); $('vr').disabled = false; camera.fov = 68; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-    s.addEventListener('visibilitychange', () => { s.visibilityState === 'visible' ? audio.resume() : audio.suspend(); });
+    s.addEventListener('end', () => { closeMenu(); audio.suspend(); G.xr = false; toMenu(); $('vr').disabled = false; camera.fov = 68; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+    s.addEventListener('visibilitychange', () => { s.visibilityState === 'visible' ? G.paused || audio.resume() : audio.suspend(); });
     spot.shadow.mapSize.set(512, 512); spot.shadow.map?.dispose(); spot.shadow.map = null; await renderer.xr.setSession(s); renderer.xr.setFoveation(1);
     if (s.supportedFrameRates?.includes?.(72)) s.updateTargetFrameRate(72).catch(() => 0); last = performance.now(); begin(true); useSave = true;
   } catch (e) { $('vr').disabled = false; $('note').textContent = 'VR kunde inte startas: ' + e.message; }
@@ -599,4 +616,4 @@ document.addEventListener('visibilitychange', () => { document.hidden ? audio.su
 const seenT = new Set(); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k] && !seenT.has(m[k])) { seenT.add(m[k]); renderer.initTexture(m[k]); } });
 toMenu(); resetEv(); mon.pose('lunge'); renderer.compile(scene, camera); menuPose(); step(0.016); draw();
 $('load').hidden = true; $('play').hidden = false; last = performance.now(); renderer.setAnimationLoop(tick);
-if (/[#&]test/.test(location.hash)) window.T = { draw, G, L, mon, director, head, rig, camera, renderer, scene, things, hands, eye, ev, fin, flick, look, press, release, putPlayer, begin, step, win, caught, halfOn, finale, peace, cellar, storm, strike, save, load, newGame, goal, store, stat, toMenu, giveTorch, walk, get crouch() { return crouch; }, set crouch(v) { crouch = v; }, set, THREE, fade, spot, hemi, monsterSeen, keys, nearest, hud };
+if (/[#&]test/.test(location.hash)) window.T = { draw, G, L, mon, director, head, rig, camera, renderer, scene, things, hands, eye, ev, fin, flick, look, press, release, putPlayer, begin, step, win, caught, halfOn, finale, peace, cellar, storm, strike, save, load, newGame, goal, store, stat, toMenu, giveTorch, walk, get crouch() { return crouch; }, set crouch(v) { crouch = v; }, set, THREE, fade, spot, hemi, monsterSeen, keys, nearest, hud, vrMenu, openMenu, closeMenu };
