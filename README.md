@@ -13,7 +13,7 @@ Ett skräckspel för Meta Quest 2 och för skärm. Du är nattvakt på ett nedla
 |---|---|
 | Vänster spak | Gå, tryck in för att springa, för lite för att smyga |
 | Höger spak | Vrid dig |
-| Greppknapp | Ta saker och öppna dörrar |
+| Greppknapp | Ta det du pekar på (upp till två meter bort), och öppna dörrar |
 | Avtryckare | Tänd och släck ficklampan |
 | A eller X | Visa uppdraget |
 | B eller Y | Meny: fortsätt, inställningar, avsluta |

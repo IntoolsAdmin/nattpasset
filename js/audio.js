@@ -161,7 +161,7 @@ export const audio = {
   },
   voice(text, pos) {
     if (!ctx) return null; const id = REPLIK[text.replace(/^– /, '')]; if (!id) return null;
-    const lur = id[2] === 'b', o = this.out(pos, lur ? 0.03 : 0.35, lur ? 0.5 : 1.3); this.play(o, id, { vary: 0 }); return o;
+    const lur = id[2] === 'b', o = this.out(pos, lur ? 0.03 : 0.35, lur ? 0.5 : 1.3); const r = this.play(o, id, { vary: 0 }); o.stop = () => r?.stop(0.02); return o;
   },
 
   // ---------- Holm

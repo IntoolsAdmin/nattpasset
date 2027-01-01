@@ -488,7 +488,8 @@ export function buildLevel(mats, scene) {
   const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
 
   const hit = (c, ax, az, bx, bz) => { let t0 = 0, t1 = 1; for (const [a, d, l, h2] of [[ax, bx - ax, c.x0, c.x1], [az, bz - az, c.z0, c.z1]]) { if (Math.abs(d) < 1e-6) { if (a < l || a > h2) return false; } else { let p = (l - a) / d, q = (h2 - a) / d; if (p > q) [p, q] = [q, p]; t0 = Math.max(t0, p); t1 = Math.min(t1, q); if (t0 > t1) return false; } } return true; };
-  const los = (ax, az, bx, bz) => !tall.some(c => hit(c, ax, az, bx, bz)) && !doors.some(d => Math.abs(d.angle) < 0.3 && hit(d.box, ax, az, bx, bz));
+  // over: det du siktar på står ovanpå en möbel, och då skymmer inte möbeln själv
+  const los = (ax, az, bx, bz, over) => !tall.some(c => hit(c, ax, az, bx, bz) && !(over && bx > c.x0 && bx < c.x1 && bz > c.z0 && bz < c.z1)) && !doors.some(d => Math.abs(d.angle) < 0.3 && hit(d.box, ax, az, bx, bz));
   // Skjuter ut en cirkel ur väggar och möbler
   const push = (p, r) => {
     for (let k = 0; k < 3; k++) for (let i = 0; i < colliders.length + doors.length + gates.length; i++) {

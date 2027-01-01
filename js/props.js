@@ -93,7 +93,7 @@ export class Hud {
 // Liten etikett som svävar vid det du kan ta i
 export class Label {
   constructor(scene) { this.c = document.createElement('canvas'); this.c.width = 512; this.c.height = 96; this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthTest: false, fog: false, toneMapped: false })); this.s.scale.set(0.3, 0.056, 1); this.s.renderOrder = 900; this.s.visible = false; scene.add(this.s); this.k = ''; }
-  show(text, pos, dist) { if (text !== this.k) { this.k = text; const x = this.c.getContext('2d'); x.clearRect(0, 0, 512, 96); x.font = '700 50px "Barlow Condensed", Arial Narrow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.lineJoin = 'round'; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 256, 50); x.fillStyle = '#ffdc96'; x.fillText(text, 256, 50); this.tex.needsUpdate = true; } this.s.position.copy(pos); this.s.position.y += 0.1; const k = Math.max(0.5, Math.min(1.2, dist)); this.s.scale.set(0.3 * k, 0.056 * k, 1); this.s.visible = true; }
+  show(text, pos, dist) { if (text !== this.k) { this.k = text; const x = this.c.getContext('2d'); x.clearRect(0, 0, 512, 96); x.font = '700 50px "Barlow Condensed", Arial Narrow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.lineJoin = 'round'; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 256, 50); x.fillStyle = '#ffdc96'; x.fillText(text, 256, 50); this.tex.needsUpdate = true; } this.s.position.copy(pos); this.s.position.y += 0.1; const k = Math.max(0.5, Math.min(1.9, dist)); this.s.scale.set(0.3 * k, 0.056 * k, 1); this.s.visible = true; }
   hide() { this.s.visible = false; }
 }
 

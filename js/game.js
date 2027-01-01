@@ -99,7 +99,14 @@ const pickup = (id, mesh, x, y, z, rot, text, fn, r = 0.17) => {
   mesh.position.set(x, y, z); mesh.rotation.set(...rot); scene.add(mesh); const home = { p: mesh.position.clone(), q: mesh.quaternion.clone() }, gl = glint(home.p);
   const o = add({ id, pos: home.p, r, label: text, mesh, gl, taken: false, on: () => !o.taken && (o.need?.() ?? true), grab(h) { o.taken = true; gl.visible = false; hold(h, o); fn(o); }, drop() { mesh.visible = false; scene.add(mesh); }, reset(si) { if (o.spots) { o.si = si ?? (Math.random() * o.spots.length | 0); const [px, py, pz, ...r] = o.spots[o.si]; home.p.set(px, py, pz); home.q.setFromEuler(new THREE.Euler(...r)); gl.position.set(px, py + 0.02, pz); } o.taken = false; gl.visible = true; mesh.visible = true; scene.add(mesh); mesh.position.copy(home.p); mesh.quaternion.copy(home.q); } }); return o;
 };
-function hold(h, o) { h.g.add(o.mesh); if (h === eye) o.mesh.position.set(0.12, -0.16, -0.42); else o.mesh.position.set(0, -0.005, -0.045); o.mesh.rotation.set(0, 0, 0); if (o.heldRot) o.mesh.rotation.set(...o.heldRot); }
+function hold(h, o) { give(h, o.mesh, h === eye ? [0.12, -0.16, -0.42] : [0, -0.005, -0.045], o.heldRot); }
+// Lägger en sak i handen. I VR flyger den dit på ett ögonblick, så att det syns vad du tog även på håll.
+const flying = [];
+function give(h, m, p, r = [0, 0, 0]) {
+  h.g.attach(m); const a = m.position.clone(), qa = m.quaternion.clone(); m.position.set(...p); m.rotation.set(...r); if (h === eye) return;
+  for (let i = flying.length; i--;) if (flying[i].m === m) flying.splice(i, 1); flying.push({ m, g: h.g, t: 0, a, qa, b: m.position.clone(), qb: m.quaternion.clone() }); m.position.copy(a); m.quaternion.copy(qa);
+}
+function fly(dt) { for (let i = flying.length; i--;) { const f = flying[i]; f.t = Math.min(1, f.t + dt / 0.14); if (f.m.parent === f.g) { const k = f.t * f.t * (3 - 2 * f.t); f.m.position.lerpVectors(f.a, f.b, k); f.m.quaternion.slerpQuaternions(f.qa, f.qb, k); } if (f.t >= 1 || f.m.parent !== f.g) flying.splice(i, 1); } }
 
 // Ficklampa
 const torch = torchMesh(mats); torch.position.set(2.72, 0.797, 3.8); torch.rotation.y = 1.9; scene.add(torch);
@@ -109,9 +116,9 @@ function giveTorch(h) {
   if (h !== eye) { const o = hands[h.side === 'left' ? 'right' : 'left']; o.g.add(watch.g); watch.g.position.set(0, 0.045, 0.135); }
 }
 add({ id: 'torch', pos: V(2.72, 0.8, 3.8), r: 0.2, label: 'Ta ficklampan', on: () => !G.torch, grab(h) {
-  giveTorch(h); audio.click(); buzz(h, 0.5, 60); G.keepHeld = true; if (!ev.lampOut) killDesk(1.4);
-  hud.say(G.xr ? 'Avtryckaren tänder och släcker ficklampan.' : 'F tänder och släcker ficklampan.', 4); hud.say('Hitta tre säkringar: badet, barnavdelningen, kapellet.', 5);
+  giveTorch(h); audio.click(); buzz(h, 0.5, 60); G.keepHeld = true; if (ev.phone === 2) { ev.tip = true; return; } if (!ev.lampOut) killDesk(1.4); torchTip(); // mitt i samtalet får lampan och råden vänta
 } });
+const torchTip = () => { hud.say(G.xr ? 'Avtryckaren tänder och släcker ficklampan.' : 'F tänder och släcker ficklampan.', 4); hud.say('Hitta tre säkringar: badet, barnavdelningen, kapellet.', 5); };
 
 // Säkringar, nyckel, batterier
 const fuseFx = { bath() { if (items.fBath.pos.x > 21.5) audio.splash(items.fBath.pos); }, child() { ev.music = 0.8; }, chapel() { ev.chapel = 1.6; } };
@@ -133,7 +140,7 @@ for (const o of things) if (o.mesh) o.heldRot = o.id === 'key' ? [0, 0, P2] : [0
 // Lappar: läs i handen, läggs tillbaka när du släpper
 for (const [k, n] of Object.entries(NOTES)) {
   const m = noteMesh(n), p = V(...n.pos), back = () => { scene.add(m); m.position.copy(p); m.rotation.set(-P2, 0, n.ry); }; back();
-  add({ id: 'n_' + k, pos: p, r: 0.2, label: 'Läs lappen', mesh: m, isNote: true, grab(h) { G.read.add(k); audio.paper(); h.g.add(m); if (h === eye) { m.position.set(0, 0, -0.36); m.rotation.set(0, 0, 0); } else { m.position.set(h.side === 'left' ? 0.1 : -0.1, 0.13, -0.06); m.rotation.set(-0.5, 0, 0); } m.material.emissiveIntensity = 0.16; }, drop() { audio.paper(); m.material.emissiveIntensity = 0.02; back(); }, reset() { back(); } });
+  add({ id: 'n_' + k, pos: p, r: 0.2, label: 'Läs lappen', mesh: m, isNote: true, grab(h) { G.read.add(k); audio.paper(); give(h, m, h === eye ? [0, 0, -0.36] : [h.side === 'left' ? 0.1 : -0.1, 0.13, -0.06], [h === eye ? 0 : -0.5, 0, 0]); m.material.emissiveIntensity = 0.16; }, drop() { audio.paper(); m.material.emissiveIntensity = 0.02; back(); }, reset() { back(); } });
 }
 
 // Telefon, skrivbordslampa, speldosa
@@ -141,10 +148,18 @@ const pb = phoneBase(mats); pb.position.set(1.86, 0.765, 3.62); pb.rotation.y = 
 const hs = handset(mats), hsHome = () => { scene.add(hs); hs.position.set(1.86, 0.868, 3.56); hs.rotation.set(0, 0.25, 0); }; hsHome();
 const dl = lampMesh(mats); dl.position.set(2.08, 0.765, 3.36); dl.rotation.y = 0.2; scene.add(dl);
 const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, fog: false })); bulb.position.set(2.13, 1.18, 3.47); scene.add(bulb); lampOf('desk').pos.set(2.15, 1.12, 3.52);
-let line = null, lineV = null;
-add({ id: 'phone', pos: V(1.86, 0.87, 3.56), r: 0.2, label: 'Svara', on: () => ev.phone === 1, grab(h) {
-  ev.phone = 2; ev.call = 0; h.g.add(hs); if (h === eye) { hs.position.set(-0.3, -0.2, -0.4); hs.rotation.set(0, 0.3, 1.2); } else { hs.position.set(0, 0, -0.02); hs.rotation.set(0, 0, P2); } audio.handset(head.pos, true); line = audio.line(head.pos);
-}, drop() { hsHome(); audio.handset(V(1.86, 0.87, 3.56)); line?.stop(); line = null; if (ev.phone === 2) { ev.phone = 3; hud.clear(); if (!ev.lampOut) killDesk(0.8); } }, reset() { line?.stop(); line = null; hsHome(); } });
+// Telefonen ringer tills du svarar. Luren sitter kvar i handen även om du släpper knappen, och bryts samtalet
+// ringer de upp igen och fortsätter där de slutade. ev.phone: 0 tyst, 1 ringer, 2 samtal, 3 klart
+let line = null, lineV = null; const cradle = V(1.86, 0.87, 3.56), CALL = 11.4;
+add({ id: 'phone', pos: cradle, r: 0.2, get label() { return ev.phone === 2 ? 'Lägg på' : 'Svara'; }, on: () => ev.phone === 1 || ev.phone === 2,
+  can: (h, d) => ev.phone === 1 || (h === ev.ph && G.t - ev.ansT > 1.5 && (h === eye || (ev.away && d < 0.2))),
+  grab(h) { G.keepHeld = true; if (ev.phone === 2) { hangUp(); return; } ev.phone = 2; ev.ph = h; ev.ansT = G.t; ev.away = false; ev.call ??= 0; if (h === eye) give(h, hs, [-0.3, -0.2, -0.4], [0, 0.3, 1.2]); else give(h, hs, [0, 0, -0.02], [0, 0, P2]); hud.clear(); audio.handset(head.pos, true); line = audio.line(head.pos); },
+  reset() { line?.stop(); lineV?.stop?.(); line = lineV = null; hsHome(); } });
+function hangUp(why = 'Samtalet bröts. De ringer upp igen.') {
+  hsHome(); audio.handset(cradle); line?.stop(); lineV?.stop?.(); line = lineV = null; ev.ph = null;
+  if (ev.call < CALL - 0.4) { const i = LINES.findIndex(([t, , d]) => ev.call < t + d - 0.3); ev.call = LINES[i < 0 ? 2 : i][0] - 0.5; ev.phone = 1; ev.ringT = 2.5; if (why) hud.say(why, 3, { now: true }); if (ev.tip) { ev.tip = false; if (!ev.lampOut) killDesk(1.4); torchTip(); } return; }
+  ev.phone = 3; if (!ev.lampOut) killDesk(0.5); if (ev.tip) { ev.tip = false; torchTip(); }
+}
 const mb = musicBox(mats); mb.position.set(21.45, 0.6, 15.72); mb.rotation.y = Math.PI + 0.3; scene.add(mb);
 
 // Ljusen på altaret
@@ -330,13 +345,19 @@ const director = {
 };
 
 // ---------- Händelser
-function resetEv() { for (const k in ev) delete ev[k]; Object.assign(ev, { phone: 0, ringT: 3, call: 0, glimpse: 0, music: 0, chapel: 0, amb: 9, lampOut: false, dieT: 0, winT: 0, drip: 2, rings: 0, relief: 0, busy: false }); fin.dark = false; fin.t = 0; fin.grace = 0; }
+function resetEv() { for (const k in ev) delete ev[k]; Object.assign(ev, { phone: 0, ringT: 3, call: 0, ph: null, ringAt: -9, glimpse: 0, music: 0, chapel: 0, amb: 9, lampOut: false, dieT: 0, winT: 0, drip: 2, rings: 0, relief: 0, busy: false }); fin.dark = false; fin.t = 0; fin.grace = 0; }
 function killDesk(delay) { ev.lampOut = true; ev.deskT = delay; }
 const LINES = [[0.8, '– Vaktrummet? Strömmen är bruten i hela huset.', 3.4], [4.6, '– Elsa är inte i sin säng.', 2.8], [8, '– Titta inte bort från henne. Vad du än gör, titta inte b', 3.6]];
 function updateEvents(dt) {
   const room = L.roomAt(head.pos.x, head.pos.z);
-  if (ev.phone <= 1) { if ((ev.ringT -= dt) < 0 && ev.rings < 9 && room === 'guard') { ev.phone = 1; ev.rings++; audio.ring(V(1.86, 0.85, 3.6)); ev.ringT = 3.4; if (ev.rings === 1) { hud.say(G.xr ? 'Greppa luren med greppknappen.' : 'Titta på telefonen och tryck E.', 5); if (G.xr) hud.say('B eller Y öppnar menyn.', 4); } } if (ev.phone === 1) hs.position.y = 0.868 + (ev.ringT > 2 ? Math.abs(Math.sin(G.t * 60)) * 0.003 : 0); }
-  if (ev.phone === 2) { const a = ev.call; ev.call += dt; for (const [t, s, d] of LINES) if (a < t && ev.call >= t) { hud.say(s, d, { now: true }); hs.getWorldPosition(hp); lineV = audio.voice(s, hp, d); } hs.getWorldPosition(hp); line?.move(hp); audio.move(lineV, hp); if (ev.call > 11.4) { ev.phone = 3; line?.stop(); line = null; audio.handset(hp); if (eye.held?.id === 'phone') release(eye); if (!ev.lampOut) killDesk(0.5); } }
+  if (ev.phone <= 1 && G.half) ev.phone = 3; // för sent: strömmen är redan tillbaka
+  if (ev.phone <= 1) {
+    const here = room === 'guard'; if ((ev.ringT -= dt) < 0 && (here || (!G.collected && G.zone === 'up'))) { // hörs ut i korridoren tills du hittat något
+      ev.phone = 1; ev.rings++; ev.ringAt = G.t; audio.ring(V(1.86, 0.85, 3.6)); ev.ringT = here ? 3.4 : 7.5;
+      if (here && ev.rings % 4 === 1 && !hud.cur) { hud.say(G.xr ? 'Svara: peka på luren och tryck på greppknappen.' : touchy ? 'Titta på telefonen och tryck på Ta.' : 'Titta på telefonen och tryck E.', 5); if (G.xr && ev.rings === 1) hud.say('B eller Y öppnar menyn.', 4); }
+    } if (ev.phone === 1) hs.position.y = 0.868 + (G.t - ev.ringAt < 1.4 ? Math.abs(Math.sin(G.t * 60)) * 0.003 : 0);
+  }
+  if (ev.phone === 2) { const a = ev.call; ev.call += dt; for (const [t, s, d] of LINES) if (a < t && ev.call >= t) { hud.say(s, d, { now: true }); hs.getWorldPosition(hp); lineV = audio.voice(s, hp, d); } hs.getWorldPosition(hp); line?.move(hp); audio.move(lineV, hp); if (ev.ph !== eye && ev.ph.pos.distanceTo(cradle) > 0.35) ev.away = true; if (ev.call > CALL) hangUp(); else if (dist2D(head.pos, cradle) > 2.8) hangUp('Sladden räcker inte längre. De ringer upp igen.'); }
   if (ev.deskT > 0 && (ev.deskT -= dt) <= 0) { lampOf('desk').on = false; audio.buzz(lampOf('desk').pos); audio.slam(V(12, 1.5, 9)); if (!G.torch) hud.say('Ta ficklampan på skrivbordet.', 4); }
   // första skymten: någon står i månljuset längst bort
   if (ev.glimpse === 0 && G.torch && room === 'corridor') { ev.glimpse = 1; ev.gT = 5.5; mon.show(27.9, 9.3, 'idle'); mon.faceTo(0, 9.3); }
@@ -406,19 +427,19 @@ function win() {
 }
 
 // ---------- Källaren
-const cellar = makeCellar({ G, L, V, rnd, clamp, set, audio, hud, head, ev, flick, director, mon, add, pickup, mats, scene, buzz, buzzAll, putPlayer, rig, lampOf, caught, save: () => save(), dist2D, eye, readHead, touchy, finale, peace });
+const cellar = makeCellar({ G, L, V, rnd, clamp, set, audio, hud, head, ev, flick, director, mon, add, pickup, mats, scene, buzz, buzzAll, putPlayer, rig, lampOf, caught, save: () => save(), dist2D, eye, readHead, touchy, finale, peace, give });
 
 // ---------- Autospar vid varje framsteg
 const SAVED = ['fuses', 'placed', 'key', 'bat', 'half', 'power', 'valve', 'vev', 'vevIn', 'band', 'deaths', 'zone'];
-function save() { if (G.mode !== 'play' || !G.torch || cellar.lift.busy && cellar.lift.ph !== 'open' || G.peace) return; const o = { v: 2, t: Math.round(G.t - G.start), read: [...G.read], items: {}, diff: set.diff, open: !doorOf('chapel').locked, ev: { sheet: ev.sheet ? 2 : 0, knock: ev.knock, throwHint: ev.throwHint, body: L.body.visible } }; for (const k of SAVED) o[k] = G[k]; if (o.valve < 1) o.valve = 0; for (const i of things) if (i.gl) o.items[i.id] = [i.taken, i.si]; store.set('nattpasset-spar', o); G.prog = G.t; }
+function save() { if (G.mode !== 'play' || !G.torch || cellar.lift.busy && cellar.lift.ph !== 'open' || G.peace) return; const o = { v: 2, t: Math.round(G.t - G.start), read: [...G.read], items: {}, diff: set.diff, open: !doorOf('chapel').locked, ev: { sheet: ev.sheet ? 2 : 0, knock: ev.knock, throwHint: ev.throwHint, body: L.body.visible } }; for (const k of SAVED) o[k] = G[k]; if (o.valve < 1) o.valve = 0; o.call = ev.phone === 3 ? null : ev.call; for (const i of things) if (i.gl) o.items[i.id] = [i.taken, i.si]; store.set('nattpasset-spar', o); G.prog = G.t; }
 function load(o) {
   for (const k of SAVED) G[k] = o[k] ?? FRESH[k]; G.read = new Set(o.read); G.start = G.t - o.t; for (const i of things) if (i.gl && o.items[i.id]) { const [t, si] = o.items[i.id]; i.reset(si); if (t) { i.taken = true; i.mesh.visible = i.gl.visible = false; } }
-  Object.assign(ev, { phone: 3, glimpse: 2, lampOut: true, sheet: o.ev.sheet || undefined, knock: o.ev.knock, throwHint: o.ev.throwHint }); L.body.visible = o.ev.body; if (!L.body.visible) ev.bodyT = 9; lampOf('desk').on = false; if (o.items.fChapel?.[0]) lampOf('altar').on = false; doorOf('chapel').locked = !o.open; slots.forEach((s, i) => { s.visible = i < G.placed; }); if (G.half) setLever(1); giveTorch(G.xr ? hands.right : eye);
+  Object.assign(ev, { phone: o.call == null || G.half ? 3 : 1, call: o.call ?? 0, ringT: 4, glimpse: 2, lampOut: true, sheet: o.ev.sheet || undefined, knock: o.ev.knock, throwHint: o.ev.throwHint }); L.body.visible = o.ev.body; if (!L.body.visible) ev.bodyT = 9; lampOf('desk').on = false; if (o.items.fChapel?.[0]) lampOf('altar').on = false; doorOf('chapel').locked = !o.open; slots.forEach((s, i) => { s.visible = i < G.placed; }); if (G.half) setLever(1); giveTorch(G.xr ? hands.right : eye);
   if (G.zone === 'down') G.placeAt = [24, 49.4, 0]; else if (G.half) G.placeAt = [24, 11.5, 0]; cellar.restore(); if (G.zone === 'down') cellar.respawn(); else if (G.power) { finale(); fin.grace = 5; } else if (G.collected) director.wake(rnd(16, 24)); hud.say(goal(), 5);
 }
 // Vad ska göras nu? Visas i pausen och som påminnelse om man kört fast
 function goal() {
-  if (G.peace) return 'Gå ut genom ytterdörren.'; if (!G.torch) return 'Ta ficklampan på skrivbordet.';
+  if (G.peace) return 'Gå ut genom ytterdörren.'; if (!G.torch) return ev.phone === 1 ? 'Svara i telefonen. Ta sedan ficklampan på skrivbordet.' : 'Ta ficklampan på skrivbordet.';
   if (!G.half) return G.placed === 3 ? 'Dra ner huvudspaken i elcentralen.' : G.collected < 3 ? `Hitta säkringarna, ${G.collected} av 3: ${[['fBath', 'badet'], ['fChild', 'barnavdelningen'], ['fChapel', 'kapellet']].filter(([k]) => !items[k].taken).map(a => a[1]).join(', ')}.` : 'Sätt säkringarna i elskåpet längst bort i korridoren.';
   if (G.power) return G.zone === 'down' ? 'Ta hissen upp.' : G.band ? 'Spring till ytterdörren. Eller lägg namnbandet i Majs säng.' : 'Spring till ytterdörren i entrén.';
   if (G.zone === 'up') return 'Ta hissen ner till källaren.'; if (G.valve < 1) return 'Öppna oljekranen i förrådet. Följ det röda röret.'; if (!G.vev) return 'Hitta startveven i cellen, elterapin eller bårhuset.'; return G.vevIn ? 'Veva igång reservverket.' : 'Sätt veven i reservverket.';
@@ -426,7 +447,7 @@ function goal() {
 
 // ---------- Start och omstart
 const collectedDesc = { get() { return this.half ? 3 : this.fuses + this.placed; }, set() {}, configurable: true }; Object.defineProperty(G, 'collected', collectedDesc);
-function dropAll() { for (const h of [hands.left, hands.right, eye]) if (h.held) { const o = h.held; h.held = null; o.drop?.(h); } }
+function dropAll() { if (ev.phone === 2) hangUp(''); for (const h of [hands.left, hands.right, eye]) if (h.held) { const o = h.held; h.held = null; o.drop?.(h); } }
 function newGame(from = null) {
   dropAll(); Object.assign(G, FRESH, { start: G.t, mode: 'play', prog: G.t, placeAt: null }); G.read = new Set(); if (G.torch) { scene.add(torch); torch.position.set(2.72, 0.797, 3.8); torch.rotation.set(0, 1.9, 0); G.torch = null; torchGl.visible = true; watch.g.removeFromParent(); }
   L.lamps.forEach(l => { l.on = l.startOn; l.k = 1; }); things.forEach(o => o.reset?.()); L.body.visible = true; L.horse.rotation.x = 0; L.dolls.forEach(g => { g.rotation.y = g.home; }); slots.forEach(s => { s.visible = false; }); cullT = 0; setLever(0); levAuto = false; lampOf('exit').power = 1.6; L.tubeMat.color.setHex(0x15171a); L.doors.forEach(D => { D.angle = D.target = D.start; D.locked = D.startLocked; D.slam = false; });
@@ -437,17 +458,19 @@ function toMenu() { G.mode = 'menu'; dropAll(); cellar.reset(); audio.chase(0); 
 function begin(xr) { G.xr = xr; torch.visible = true; audio.init(); $('menu').hidden = true; $('x').hidden = xr; $('touch').hidden = xr || !touchy; camera.position.set(0, xr ? 1.6 : 1.64, 0); camera.rotation.set(0, 0, 0); if (G.torch) { scene.add(torch); } $('st').hidden = xr; const sv = useSave ? store.get('nattpasset-spar') : null; if (sv?.diff) { set.diff = sv.diff; onSet.forEach(f => f()); } newGame(sv?.v === 2 ? sv : null); }
 
 // ---------- Greppa och släppa
-let picked = null;
+// Lösa saker går att ta en bit ifrån: nära handen räcker det att vara i närheten, längre bort pekar du.
+const isItem = o => o.item ??= !!o.mesh || o.id === 'torch' || o.id === 'phone';
 function nearest(h) {
   let b = null, bd = 1e9; for (const o of things) {
     if (!o.on() || (o.isNote && o.mesh.parent !== scene && o.mesh.parent !== L.down)) continue; const dx = o.pos.x - h.pos.x, dy = o.pos.y - h.pos.y, dz = o.pos.z - h.pos.z, d = Math.hypot(dx, dy, dz); let s = 1e9;
-    const al = dx * h.fwd.x + dy * h.fwd.y + dz * h.fwd.z, off = Math.sqrt(Math.max(0, d * d - al * al));
-    if (h === eye) { if (d < 2.1 && al > 0 && off < o.r * 0.8 + 0.05 * d) s = off + d * 0.12; } else if (d < o.r) s = d; else if (al > 0 && al < 1.1 && off < Math.min(0.13, o.r)) s = 0.4 + off + d; // även det man pekar på nära
-    if (s < bd && (d < 0.35 || L.los(h.pos.x, h.pos.z, o.pos.x, o.pos.z) || o.isDoor || o.thru || ['exit', 'box', 'lever'].includes(o.id))) { bd = s; b = o; }
+    if (o.can ? !o.can(h, d) : h === ev.ph && h !== eye) continue; const it = isItem(o), al = dx * h.fwd.x + dy * h.fwd.y + dz * h.fwd.z, off = Math.sqrt(Math.max(0, d * d - al * al));
+    if (h === eye) { if (d < 2.1 && al > 0 && off < o.r * 0.8 + (it ? 0.09 : 0.05) * d) s = off + d * 0.12; } else if (d < o.r + (it ? 0.11 : o.r < 0.1 ? 0 : 0.04)) s = it ? d - 0.08 : d;
+    else if (al > 0 && al < (it ? 2.2 : 1.1) && off < (it ? 0.1 + 0.1 * al : Math.min(0.13, o.r))) s = 0.45 + off * 1.5 + al * 0.3; if (o === h.near) s -= 0.06; // det du redan siktar på sitter kvar
+    if (s < bd && (d < 0.35 || L.los(h.pos.x, h.pos.z, o.pos.x, o.pos.z, it) || o.isDoor || o.thru || ['exit', 'box', 'lever'].includes(o.id))) { bd = s; b = o; }
   } return b;
 }
 function press(h, btn) {
-  if (G.mode === 'won') { if (ev.winT > (G.peace ? 13 : 11)) newGame(); return true; } if (G.mode !== 'play' || h.held) return false; const o = nearest(h); if (!o) return false;
+  if (G.mode === 'won') { if (ev.winT > (G.peace ? 13 : 11)) newGame(); return true; } if (G.mode !== 'play' || h.held) return false; const o = nearest(h) ?? (h.near?.on() && (h.near.can?.(h, h.pos.distanceTo(h.near.pos)) ?? h !== ev.ph) ? h.near : null); if (!o) return false; h.near = null;
   h.btn = btn; h.held = o; G.keepHeld = false; o.grab(h); buzz(h, 0.45, 35); if (G.keepHeld) { h.held = null; } return true;
 }
 function release(h) { if (h.held) { const o = h.held; h.held = null; o.drop?.(h); } }
@@ -481,6 +504,12 @@ function walk(mx, mz, run, dt) {
   vig += ((G.xr && set.vig ? Math.max(m > 0.001 ? 1 : 0, Math.min(0.7, Math.abs(turnV) * 0.5)) : 0) - vig) * Math.min(1, dt * 7); if (!G.xr && m > 0) bob += m * 7.5;
 }
 let bob = 0;
+// Ett sken på det du siktar på, och i VR en svag stråle från handen när det är en bit bort
+const markGl = glint(V(), 0.3), beam = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0xffdc96, transparent: true, opacity: 0.22, fog: false, depthWrite: false })); beam.frustumCulled = false; markGl.visible = beam.visible = false; scene.add(beam);
+function mark(o, h) {
+  markGl.visible = !!o && isItem(o) && !(o.id === 'phone' && ev.phone === 2); if (markGl.visible) { markGl.position.copy(o.pos); markGl.position.y += 0.02; markGl.material.opacity = 0.55 + Math.sin(G.t * 7) * 0.2; }
+  beam.visible = markGl.visible && h !== eye && h.pos.distanceTo(o.pos) > 0.34; if (beam.visible) { const a = beam.geometry.attributes.position; a.setXYZ(0, h.pos.x, h.pos.y, h.pos.z); a.setXYZ(1, o.pos.x, o.pos.y, o.pos.z); a.needsUpdate = true; }
+}
 function inputFlat(dt) {
   camera.rotation.set(look.p, look.y, 0); pad(dt); crouchK += ((crouch ? 1 : 0) - crouchK) * Math.min(1, dt * 9); camera.position.y = 1.64 - crouchK * 0.62 + Math.sin(bob) * 0.016; readHead(); eye.pos.copy(head.pos); eye.fwd.copy(head.fwd);
   const k = (a, b) => (keys[a] || keys[b] ? 1 : 0); walk(k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + touch.mx, k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp') + touch.my, !!(keys.ShiftLeft || keys.ShiftRight || gp.run || (touch.run && !crouch)), dt); touch.mx -= gp.x; touch.my -= gp.y; gp.x = gp.y = 0;
@@ -499,8 +528,8 @@ function inputXR(frame, dt) {
   for (const src of ses.inputSources) {
     const h = hands[src.handedness]; if (!h || !src.gripSpace) continue; const gp = frame.getPose(src.gripSpace, ref), rp = frame.getPose(src.targetRaySpace, ref); if (!gp || !rp) continue;
     h.src = src; h.g.visible = true; mtx.fromArray(rp.transform.matrix).decompose(h.g.position, h.g.quaternion, scl); const p = gp.transform.position; h.g.position.set(p.x, p.y, p.z);
-    const g = src.gamepad; if (!g) continue; const tr = (g.buttons[0]?.value ?? 0) > 0.5, sq = (g.buttons[1]?.value ?? 0) > 0.5, ax = g.axes[2] ?? 0, ay = g.axes[3] ?? 0;
-    if (tr !== h.tr) edges.push([h, 'tr', tr]); if (sq !== h.sq) edges.push([h, 'sq', sq]); h.tr = tr; h.sq = sq; h.mesh.openH.visible = !(sq || h.held || G.torch === h); h.mesh.fist.visible = !h.mesh.openH.visible;
+    const g = src.gamepad; if (!g) continue; const tr = (g.buttons[0]?.value ?? 0) > (h.tr ? 0.25 : 0.5), sq = (g.buttons[1]?.value ?? 0) > (h.sq ? 0.2 : 0.4), /* greppet släpper inte för en liten darrning */ ax = g.axes[2] ?? 0, ay = g.axes[3] ?? 0;
+    if (tr !== h.tr) edges.push([h, 'tr', tr]); if (sq !== h.sq) edges.push([h, 'sq', sq]); h.tr = tr; h.sq = sq; h.mesh.openH.visible = !(sq || h.held || G.torch === h || ev.ph === h); h.mesh.fist.visible = !h.mesh.openH.visible;
     const by = !!g.buttons[5]?.pressed || !!g.buttons[12]?.pressed, ax2 = !!g.buttons[4]?.pressed; if (by && !h.by) wantMenu = true; if (ax2 && !h.ax && G.mode === 'play') hud.say(goal(), 4, { now: true }); h.by = by; h.ax = ax2;
     if (src.handedness === 'left') { if (set.move === 'smooth') { mx = ax; mz = ay; } if (g.buttons[3]?.pressed) h.run = true; if (Math.hypot(ax, ay) < 0.3) h.run = false; run = !!h.run; }
     else {
@@ -512,7 +541,11 @@ function inputXR(frame, dt) {
   const tdt = evenDt(ses, dt); turnV += (turnTo - turnV) * (1 - Math.exp(-tdt * (turnTo ? 13 : 20))); if (!turnTo && Math.abs(turnV) < 0.02) turnV = 0; if (turnV) turnRig(turnV * tdt);
   walk(mx, mz, run, dt); rig.updateMatrixWorld(true);
   for (const h of Object.values(hands)) if (h.g.visible) { h.g.getWorldPosition(h.pos); h.fwd.set(0, 0, -1).applyQuaternion(h.g.getWorldQuaternion(q0)); h.pos.addScaledVector(h.fwd, 0.03); if (h.seen && dt > 0.001) { const v = V().subVectors(h.pos, h.was).divideScalar(dt); h.vel.lerp(v.clampLength(0, 12), 0.55); } h.was.copy(h.pos); h.seen = true; } else { h.seen = false; h.vel.set(0, 0, 0); }
-  for (const [h, b, down] of edges) { if (down) { if (!press(h, b) && b === 'tr' && !h.held && (h === G.torch)) toggleTorch(); } else if (h.held && h.btn === b) release(h); }
+  for (const [h, b, down] of edges) {
+    if (down) { if (b === 'tr' && h === G.torch && G.mode === 'play') toggleTorch(); else if (!press(h, b) && b === 'sq') h.want = 0.5; }
+    else if (h.held && h.btn === b) release(h); else if (b === 'sq' && h === ev.ph && ev.away && G.t - ev.ansT > 1.5 && h.pos.distanceTo(cradle) < 0.2) hangUp();
+  }
+  for (const h of Object.values(hands)) if (h.want > 0) { h.want = h.sq && !h.held && h.g.visible ? h.want - dt : 0; if (h.want > 0 && nearest(h) && press(h, 'sq')) h.want = 0; } // kramade du en halv sekund för tidigt tas saken ändå
   if (tele.on) teleAim(hands[tele.on]);
   if (wantMenu) openMenu();
 }
@@ -575,11 +608,11 @@ function step(dt, frame) {
   else {
     if (G.xr && frame) inputXR(frame, dt); else if (!G.xr) inputFlat(dt); else readHead();
     if (G.place > 0 && (!G.xr || frame?.getViewerPose(renderer.xr.getReferenceSpace()))) { G.place--; putPlayer(...(G.placeAt ?? [2.45, 5, 0])); }
-    for (const h of [hands.left, hands.right, eye]) h.held?.hold?.(h, dt);
+    for (const h of [hands.left, hands.right, eye]) h.held?.hold?.(h, dt); fly(dt);
     for (const D of L.doors) { const d = D.target - D.angle; if (Math.abs(d) > 0.001) { const s = (D.held ? 9 : D.slam ? 14 : 1.5) * dt; D.angle += Math.abs(d) < s ? d : Math.sign(d) * s; if (D.slam && Math.abs(D.target - D.angle) < 0.01) { D.slam = false; audio.slam(V((D.box.x0 + D.box.x1) / 2, 1.2, D.hz)); buzzAll(0.8, 120); } } D.g.rotation.y = D.angle * D.s; D.upd(); }
     if (G.mode === 'play') { updateFlicker(dt); updateEvents(dt); updateFinale(dt); director.update(dt); cellar.update(dt); mood(); if (G.t - G.prog > 150) { G.prog = G.t; hud.say(goal(), 5); } } else if (G.mode === 'dead') { updateDead(dt); flick.off = false; flick.k = 1; } else ev.winT += dt;
     // markera det som går att ta i
-    if (G.mode === 'play') { let o = null, from = null; for (const h of G.xr ? [hands.left, hands.right] : [eye]) { if (G.xr && !h.g.visible || h.held) continue; const n = nearest(h); if (n && n !== h.near && G.xr) buzz(h, 0.15, 12); h.near = n; if (n && (!o || h !== G.torch)) { o = n; from = h; } } if (o?.label) label.show(G.xr || touchy ? o.label : `E  ${o.label}`, o.pos, head.pos.distanceTo(o.pos)); else label.hide(); void from; }
+    if (G.mode === 'play') { let o = null, from = null; for (const h of G.xr ? [hands.left, hands.right] : [eye]) { if (G.xr && !h.g.visible || h.held) continue; const n = nearest(h); if (n && n !== h.near && G.xr) buzz(h, 0.25, 18); if (n) { h.near = n; h.nearT = G.t; } else if (G.t - (h.nearT ?? 0) > 0.2) h.near = null; if (n && (!o || h !== G.torch)) { o = n; from = h; } } if (o?.label) label.show(G.xr || touchy ? o.label : `E  ${o.label}`, o.pos, head.pos.distanceTo(o.pos)); else label.hide(); mark(o, from); } else mark();
     const near = G.zone === 'down' ? (cellar.H.on ? clamp(1.1 - cellar.H.d / 7) : 0) : director.phase === 'hunt' && mon.root.visible ? clamp(1.15 - (director.d ?? 9) / 8) : 0; fearK = near; if (near > 0.05 && G.mode === 'play' && (heartT -= dt) < 0) { heartT = 1.15 - near * 0.62; audio.heart(near); if (near > 0.5) buzzAll(0.16, 30); }
     const m = 133 + ((G.t - G.start) / 60 | 0); watch.draw(`0${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`, G.bat, G.fuses + G.placed, G.key, G.zone === 'down' ? loud : -1); loud = Math.max(0, loud - dt * 0.9); if (!G.xr) status();
   }
@@ -590,7 +623,7 @@ function step(dt, frame) {
 }
 
 // ---------- Startsidan
-const kd = $('keys'), showKeys = xr => { kd.replaceChildren(); for (const [a, b] of xr ? [['Vänster spak', 'gå, lite för att smyga, tryck in för att springa'], ['Höger spak', 'vrid dig'], ['Greppknapp', 'ta, håll och öppna dörrar'], ['Avtryckare', 'ficklampa av och på'], ['A eller X', 'visa uppdraget'], ['B eller Y', 'meny, paus och inställningar']] : touchy ? [['Vänster halva', 'dra för att gå, långt för att springa'], ['Höger halva', 'dra för att titta']] : [['W A S D', 'gå, håll Skift för att springa'], ['Mus', 'titta'], ['E eller klick', 'ta och öppna'], ['F', 'ficklampa'], ['C', 'huka och smyg'], ['Tab', 'visa uppdraget'], ['Esc', 'paus'], ...(app ? [['F11', 'helskärm av och på']] : [])]) { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; kd.append(t, d); } };
+const kd = $('keys'), showKeys = xr => { kd.replaceChildren(); for (const [a, b] of xr ? [['Vänster spak', 'gå, lite för att smyga, tryck in för att springa'], ['Höger spak', 'vrid dig'], ['Greppknapp', 'ta det du pekar på, och öppna dörrar'], ['Avtryckare', 'ficklampa av och på'], ['A eller X', 'visa uppdraget'], ['B eller Y', 'meny, paus och inställningar']] : touchy ? [['Vänster halva', 'dra för att gå, långt för att springa'], ['Höger halva', 'dra för att titta']] : [['W A S D', 'gå, håll Skift för att springa'], ['Mus', 'titta'], ['E eller klick', 'ta och öppna'], ['F', 'ficklampa'], ['C', 'huka och smyg'], ['Tab', 'visa uppdraget'], ['Esc', 'paus'], ...(app ? [['F11', 'helskärm av och på']] : [])]) { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; kd.append(t, d); } };
 let useSave = true;
 function showStat() { // sparat spel, bästa tid och hittade slut
   const o = store.get('nattpasset-spar'), ok = o?.v === 2; $('sv').hidden = !ok; if (ok) { const where = o.zone === 'down' ? 'källaren' : o.half ? 'hissen' : 'vaktrummet'; $('svt').textContent = useSave ? `Fortsätter från ${where}, ${Math.max(1, Math.round(o.t / 60))} min in.` : 'Börjar om från början.'; $('svb').textContent = useSave ? 'Nytt spel i stället' : 'Fortsätt sparat spel'; }
@@ -622,4 +655,4 @@ const seenT = new Set(); scene.traverse(o => { for (const m of [o.material].flat
 toMenu(); resetEv(); mon.pose('lunge'); renderer.compile(scene, camera); menuPose(); step(0.016); draw();
 await Promise.race([ljud, new Promise(q => setTimeout(q, 15000))]); // telefonen och stegen ska finnas från början
 $('load').hidden = true; $('play').hidden = false; last = performance.now(); renderer.setAnimationLoop(tick);
-if (/[#&]test/.test(location.hash)) window.T = { draw, G, L, mon, director, head, rig, camera, renderer, scene, things, hands, eye, ev, fin, flick, look, press, release, putPlayer, begin, step, win, caught, halfOn, finale, peace, cellar, storm, strike, save, load, newGame, goal, store, stat, toMenu, giveTorch, walk, audio, get crouch() { return crouch; }, set crouch(v) { crouch = v; }, set, THREE, fade, spot, hemi, monsterSeen, keys, nearest, hud, vrMenu, openMenu, closeMenu };
+if (/[#&]test/.test(location.hash)) window.T = { draw, G, L, mon, director, head, rig, camera, renderer, scene, things, hands, eye, ev, fin, flick, look, press, release, putPlayer, begin, step, win, caught, halfOn, finale, peace, cellar, storm, strike, save, load, newGame, goal, store, stat, toMenu, giveTorch, walk, audio, hangUp, mark, markGl, beam, flying, get crouch() { return crouch; }, set crouch(v) { crouch = v; }, set, THREE, fade, spot, hemi, monsterSeen, keys, nearest, hud, vrMenu, openMenu, closeMenu };
